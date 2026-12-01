@@ -344,6 +344,8 @@
   .hlBand.pillStyle .hlItem{background:#fff;border:calc(var(--hlBorderEm)*.1em) solid var(--headColor);border-radius:.6em;overflow:hidden;}
   .hlBand.pillStyle .hlItem+.hlItem{border-left:calc(var(--hlBorderEm)*.1em) solid var(--headColor);}
   .hlBand.pillStyle .hlItem .k{background:transparent;color:var(--headColor);padding:0;font-size:calc(var(--hlKEm)*1em);font-weight:700;}
+  /* v1.32:背景アクセント表示中は、枠内の塗りを透過して後ろのアクセントを見せる(文字・枠線・見出しの色地はそのまま) */
+  .hlBand.seeThrough,.hlBand.seeThrough .hlItem{background:transparent;}
 
   /* 印刷は常に#printStage内の用紙(複数可)だけを出力する。
      以前は.panel{display:none}だけで済ませていたが、.paper が.panelの子孫だったため
@@ -363,7 +365,7 @@
 
 <div class="panel">
   <div class="topBar">
-    <h1>プライスシート作成（A3横） <span style="font-size:12px;font-weight:400;opacity:.75;">v1.31</span></h1>
+    <h1>プライスシート作成（A3横） <span style="font-size:12px;font-weight:400;opacity:.75;">v1.32</span></h1>
     <a class="btn" href="./index.html">🏠 一覧へ</a>
     <a class="btn" id="backToAdsLink" href="./ads.html" data-base-href="./ads.html">📊 広告掲載へ</a>
     <a class="btn" id="backToPricingLink" href="./pricing.html" data-base-href="./pricing.html">💰 プライシングへ</a>
@@ -900,6 +902,7 @@ const MS_PER_DAY = 86400000;
     peBgOn:false, peBgColor:'#ffc400', peBgOutlineColor:'#7a4a00', peBgRotate:0, peBgWidth:62, peBgHeight:62, peBgSharp:48,
     peBgPosX:0, peBgPosY:0, // v1.15〜:背景アクセントの上下左右位置調整(自身の幅・高さに対する%オフセット)
     peBgBehind:true, peBgOutlineWidth:7, // v1.30〜:最背面に表示／アウトラインの太さ(%。7=v1.29以前と同じ)
+    peBgHlThrough:true, // v1.32〜:背景アクセント表示中、年式・走行距離・車検の枠内を透過する
     peManyenExclude:false // v1.09〜:ONで「万円」にはアウトライン・影・グラデーション/ハイライトを適用しない
   });
   // この時点のst(初期値のみ)を「標準」テンプレートの雛形として控えておく。
@@ -911,7 +914,7 @@ const MS_PER_DAY = 86400000;
     peHlColor:'#ffffff', peHlAngle:180, peHlPos:42, peHlWidth:12,
     peBgOn:false, peBgColor:'#ffc400', peBgOutlineColor:'#7a4a00', peBgRotate:0, peBgWidth:62, peBgHeight:62, peBgSharp:48,
     peBgPosX:0, peBgPosY:0,
-    peBgBehind:true, peBgOutlineWidth:7,
+    peBgBehind:true, peBgOutlineWidth:7, peBgHlThrough:true,
     peManyenExclude:false};
   var LAST_TPL_KEY='priceSheetLastTemplateId.v1';
   var currentTemplateId=null;
@@ -995,6 +998,8 @@ const MS_PER_DAY = 86400000;
       var on=!!val('peBgOn');
       bg.classList.toggle('on', on);
       bg.classList.toggle('front', !val('peBgBehind'));
+      var hlBand=scopeRoot.querySelector('.hlBand');
+      if(hlBand) hlBand.classList.toggle('seeThrough', on && !!val('peBgHlThrough'));
       if(on){
         var outlineEl=bg.querySelector('.peBgOutline'), fillEl=bg.querySelector('.peBgFill');
         var spikes=14, outerR=50, innerRatio=(parseFloat(val('peBgSharp'))||48)/100, innerR=outerR*innerRatio;
@@ -1307,6 +1312,7 @@ const MS_PER_DAY = 86400000;
   var peBgOnC=peCheckRow('背景アクセントを表示','peBgOn',peBox,function(){peBgBody.style.display=st.peBgOn?'':'none';});
   peBox.appendChild(peBgBody);
   peCheckRow('すべての文字・帯の後ろに表示（最背面）','peBgBehind',peBgBody);
+  peCheckRow('年式・走行距離・車検の枠内を透過する','peBgHlThrough',peBgBody);
   var peBgColorI=peColorRow('色','peBgColor',peBgBody);
   var peBgOutlineColorI=peColorRow('アウトラインの色','peBgOutlineColor',peBgBody);
   peRangeRow('アウトラインの太さ','peBgOutlineWidth',0,30,.5,peBgBody);
