@@ -258,6 +258,7 @@
   .paper{
     width:100%;height:100%;aspect-ratio:420/297;background:#fff;padding:1.3em 1.8em;
     display:flex;flex-direction:column;gap:.55em;overflow:hidden;
+    isolation:isolate; /* v1.30:背景アクセント(z-index:-1)を用紙の白地より上・全ての文字や帯より下に置くための基準 */
   }
 
   /* ヘッダー：メーカー・車名・グレード・グレード補記（横並び1行）＋ 修復歴行 */
@@ -326,8 +327,9 @@
     transform-origin:left center;}
   .peG-priceDecTail{font-family:var(--priceFont);font-size:calc(var(--priceDecTailEm)*1em);font-weight:900;line-height:1;}
   .peG-manyen{font-size:calc(var(--suffixEm)*1em);font-weight:var(--manyenWeight,900);line-height:1;font-family:var(--manyenFont);}
-  .peBgAccent{position:absolute;top:50%;left:50%;width:62%;height:62%;transform:translate(-50%,-50%);z-index:0;pointer-events:none;display:none;}
+  .peBgAccent{position:absolute;top:50%;left:50%;width:62%;height:62%;transform:translate(-50%,-50%);z-index:-1;pointer-events:none;display:none;}
   .peBgAccent.on{display:block;}
+  .peBgAccent.front{z-index:0;} /* 「最背面」OFF時(v1.29以前の重なり順) */
   .peBgOutline,.peBgFill{position:absolute;inset:0;}
   @media print{.peRing,.peBgAccent{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 
@@ -360,7 +362,7 @@
 
 <div class="panel">
   <div class="topBar">
-    <h1>プライスシート作成（A3横） <span style="font-size:12px;font-weight:400;opacity:.75;">v1.29</span></h1>
+    <h1>プライスシート作成（A3横） <span style="font-size:12px;font-weight:400;opacity:.75;">v1.30</span></h1>
     <a class="btn" href="./index.html">🏠 一覧へ</a>
     <a class="btn" id="backToAdsLink" href="./ads.html" data-base-href="./ads.html">📊 広告掲載へ</a>
     <a class="btn" id="backToPricingLink" href="./pricing.html" data-base-href="./pricing.html">💰 プライシングへ</a>
@@ -894,6 +896,7 @@ const MS_PER_DAY = 86400000;
     peHlColor:'#ffffff', peHlAngle:180, peHlPos:42, peHlWidth:12,
     peBgOn:false, peBgColor:'#ffc400', peBgOutlineColor:'#7a4a00', peBgRotate:0, peBgWidth:62, peBgHeight:62, peBgSharp:48,
     peBgPosX:0, peBgPosY:0, // v1.15〜:背景アクセントの上下左右位置調整(自身の幅・高さに対する%オフセット)
+    peBgBehind:true, peBgOutlineWidth:7, // v1.30〜:最背面に表示／アウトラインの太さ(%。7=v1.29以前と同じ)
     peManyenExclude:false // v1.09〜:ONで「万円」にはアウトライン・影・グラデーション/ハイライトを適用しない
   });
   // この時点のst(初期値のみ)を「標準」テンプレートの雛形として控えておく。
@@ -905,6 +908,7 @@ const MS_PER_DAY = 86400000;
     peHlColor:'#ffffff', peHlAngle:180, peHlPos:42, peHlWidth:12,
     peBgOn:false, peBgColor:'#ffc400', peBgOutlineColor:'#7a4a00', peBgRotate:0, peBgWidth:62, peBgHeight:62, peBgSharp:48,
     peBgPosX:0, peBgPosY:0,
+    peBgBehind:true, peBgOutlineWidth:7,
     peManyenExclude:false};
   var LAST_TPL_KEY='priceSheetLastTemplateId.v1';
   var currentTemplateId=null;
@@ -987,6 +991,7 @@ const MS_PER_DAY = 86400000;
     if(bg){
       var on=!!val('peBgOn');
       bg.classList.toggle('on', on);
+      bg.classList.toggle('front', !val('peBgBehind'));
       if(on){
         var outlineEl=bg.querySelector('.peBgOutline'), fillEl=bg.querySelector('.peBgFill');
         var spikes=14, outerR=50, innerRatio=(parseFloat(val('peBgSharp'))||48)/100, innerR=outerR*innerRatio;
@@ -999,7 +1004,8 @@ const MS_PER_DAY = 86400000;
         }
         var poly='polygon('+pts.join(',')+')';
         outlineEl.style.clipPath=poly; outlineEl.style.background=val('peBgOutlineColor');
-        outlineEl.style.transform='scale(1.07) rotate('+val('peBgRotate')+'deg)';
+        var outlineScale=1+(parseFloat(val('peBgOutlineWidth'))||0)/100;
+        outlineEl.style.transform='scale('+outlineScale+') rotate('+val('peBgRotate')+'deg)';
         fillEl.style.clipPath=poly; fillEl.style.background=val('peBgColor');
         fillEl.style.transform='rotate('+val('peBgRotate')+'deg)';
         bg.style.width=val('peBgWidth')+'%';
@@ -1297,8 +1303,10 @@ const MS_PER_DAY = 86400000;
   var peBgBody=document.createElement('div');
   var peBgOnC=peCheckRow('背景アクセントを表示','peBgOn',peBox,function(){peBgBody.style.display=st.peBgOn?'':'none';});
   peBox.appendChild(peBgBody);
+  peCheckRow('すべての文字・帯の後ろに表示（最背面）','peBgBehind',peBgBody);
   var peBgColorI=peColorRow('色','peBgColor',peBgBody);
-  var peBgOutlineColorI=peColorRow('縁取り色','peBgOutlineColor',peBgBody);
+  var peBgOutlineColorI=peColorRow('アウトラインの色','peBgOutlineColor',peBgBody);
+  peRangeRow('アウトラインの太さ','peBgOutlineWidth',0,30,.5,peBgBody);
   peRangeRow('回転','peBgRotate',0,360,1,peBgBody);
   peRangeRow('横幅(%)','peBgWidth',30,150,1,peBgBody);
   peRangeRow('縦幅(%)','peBgHeight',30,150,1,peBgBody);
