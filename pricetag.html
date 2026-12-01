@@ -113,6 +113,7 @@
     .editModalAaCol{flex:none;width:100%;}
     .editAaImgWrap{max-height:50vh;}
   }
+  .listToolbar select{font-size:13px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--text);}
   .filterbtn{font-size:12.5px;padding:7px 14px;border:1px solid var(--border);border-radius:20px;background:var(--filterbtn-bg);color:var(--text-sub);cursor:pointer;font-weight:600;white-space:nowrap;}
   .filterbtn.active{background:var(--filterbtn-active-bg);color:#fff;border-color:var(--sky);}
   details{margin-top:6px;border-top:1px solid var(--border);padding-top:6px;}
@@ -362,7 +363,7 @@
 
 <div class="panel">
   <div class="topBar">
-    <h1>プライスシート作成（A3横） <span style="font-size:12px;font-weight:400;opacity:.75;">v1.30</span></h1>
+    <h1>プライスシート作成（A3横） <span style="font-size:12px;font-weight:400;opacity:.75;">v1.31</span></h1>
     <a class="btn" href="./index.html">🏠 一覧へ</a>
     <a class="btn" id="backToAdsLink" href="./ads.html" data-base-href="./ads.html">📊 広告掲載へ</a>
     <a class="btn" id="backToPricingLink" href="./pricing.html" data-base-href="./pricing.html">💰 プライシングへ</a>
@@ -399,6 +400,8 @@
       <span class="countHint" id="listCountHint"></span>
       <span style="flex:1"></span>
       <span class="countHint" id="selectedCountHint">0台選択中</span>
+      <select id="bulkTplSelect" title="チェックした車両に適用するテンプレート"></select>
+      <button type="button" class="btn" id="bulkTplBtn" disabled>テンプレート一括変更</button>
       <span class="countHint" id="bulkPrintProgress" style="display:none;"></span>
       <button type="button" class="btn" id="bulkPrintCancelBtn" style="display:none;">印刷を中断</button>
       <button class="btn main" id="printSelectedBtn" disabled>🖨 選択車両を一括印刷</button>
@@ -1840,7 +1843,7 @@ function buildTemplatesList(){
   tabsWrap.innerHTML = templates.map(function(t){
     return '<button type="button" class="viewTab" data-tplid="'+t.id+'">'+escapeHtml(t.name)+'</button>';
   }).join('');
-  ['tplCopySrc','tplCopyDst'].forEach(function(selId){
+  ['tplCopySrc','tplCopyDst','bulkTplSelect'].forEach(function(selId){
     var sel=document.getElementById(selId);
     var prev=sel.value;
     sel.innerHTML = templates.map(function(t){ return '<option value="'+t.id+'">'+escapeHtml(t.name)+'</option>'; }).join('');
@@ -2178,6 +2181,7 @@ function updateSelectedCount(){
   var n=rows.filter(function(r){ return r.printTarget; }).length;
   document.getElementById('selectedCountHint').textContent = n+'台選択中';
   document.getElementById('printSelectedBtn').disabled = n===0;
+  document.getElementById('bulkTplBtn').disabled = n===0;
 }
 
 async function setPrintTarget(vin, checked){
@@ -2194,6 +2198,30 @@ async function setRowTemplate(vin, templateId){
   try{ await set(ref(db,'priceTagData/'+vin+'/templateId'), templateId); }
   catch(err){ console.error('templateId save error:', err); }
 }
+
+// v1.31:チェックした車両(printTarget)のテンプレートをまとめて変更する。対象は一括印刷と同じく、
+// 検索・絞込で画面から隠れているチェック済み車両も含む(確認画面に台数を表示する)。
+async function setTemplateForSelected(){
+  var templateId=document.getElementById('bulkTplSelect').value;
+  var tpl=priceTagTemplates[templateId];
+  var targets=rows.filter(function(r){ return r.printTarget; });
+  if(!tpl || !targets.length) return;
+  var hidden=targets.filter(function(r){ return lastVisibleVins.indexOf(r.vin)<0; }).length;
+  var msg='チェックした'+targets.length+'台のテンプレートを「'+(tpl.name||'')+'」に変更します。'+
+    (hidden?'\n(うち'+hidden+'台は、現在の検索・絞込・表示対象では画面に出ていない車両です)':'')+'\nよろしいですか？';
+  if(!window.confirm(msg)) return;
+  var updates={};
+  targets.forEach(function(r){ updates['priceTagData/'+r.vin+'/templateId']=templateId; });
+  try{
+    await update(ref(db), updates);
+    targets.forEach(function(r){ r.templateId=templateId; });
+    renderList();
+  }catch(err){
+    console.error('bulk template save error:', err);
+    alert('テンプレートの一括変更に失敗しました: '+err.message);
+  }
+}
+document.getElementById('bulkTplBtn').addEventListener('click', setTemplateForSelected);
 
 // 修復歴スイッチ(ON=修復歴あり)。pricing.htmlの小売対象スイッチと同じく、即時に保存する。
 async function setRepair(vin, checked){
