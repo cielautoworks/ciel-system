@@ -208,7 +208,7 @@ body:not(.debugMode) .debugOnly{display:none !important;}
 <header>
 <div class="header-row">
   <div>
-    <h1>広告掲載状況ダッシュボード <span style="font-size:12px;font-weight:400;opacity:.75;">v1.39</span></h1>
+    <h1>広告掲載状況ダッシュボード <span style="font-size:12px;font-weight:400;opacity:.75;">v1.40</span></h1>
     <p>カーセンサー ／ グーネット ／ QuickNetwork（業販） ／ オートサーバー（業販） ／ JUテントリ（業販） の5サイト突合(棚卸一覧は参考照合用)　※データはFirebaseで共有されます</p>
   </div>
   <div style="display:flex;gap:8px;flex-shrink:0;">
@@ -253,17 +253,6 @@ body:not(.debugMode) .debugOnly{display:none !important;}
   </div>
 </div>
 
-<div class="settingsOverlay" id="tanaoroshiDiffOverlay" style="display:none;">
-  <div class="settingsPanel" style="width:480px;max-width:92vw">
-    <h3>棚卸データの確認</h3>
-    <div id="tanaoroshiDiffBody"></div>
-    <div style="display:flex;gap:8px">
-      <button class="settingsCloseBtn" id="tanaoroshiDiffKeepBtn" style="flex:1">そのまま残す</button>
-      <button class="settingsCloseBtn" id="tanaoroshiDiffDeleteBtn" style="flex:1;border-color:var(--danger-text);color:var(--danger-text)">反映する(削除)</button>
-    </div>
-  </div>
-</div>
-
 <div class="aaZoomOverlay" id="aaZoomOverlay" style="display:none;">
   <img id="aaZoomImg" src="">
 </div>
@@ -274,11 +263,12 @@ body:not(.debugMode) .debugOnly{display:none !important;}
 <summary>📂 CSVを読み込んでデータを更新</summary>
 
 <div class="dropZone" id="dropZone">
-  <p>📥 カーセンサー・グーネット・QuickNetwork・棚卸のCSVをまとめてドラッグ&ドロップ<br><span class="subtle">ファイルの内容から自動で振り分けます</span></p>
+  <p>📥 カーセンサー・グーネット・QuickNetworkのCSVをまとめてドラッグ&ドロップ<br><span class="subtle">ファイルの内容から自動で振り分けます</span></p>
 </div>
 <button type="button" class="debugBtn" id="dropZonePickBtn" style="margin-top:8px;">📂 ファイルを選択(複数選択可)</button>
 <input type="file" id="dropZoneFileInput" accept=".csv,.txt" multiple style="display:none;">
 <div class="uploadStatus" id="status-dropzone"></div>
+<p class="count-hint" style="margin:8px 0 0;">📦 <a href="./index.html" style="color:var(--sky);">棚卸CSVはハブで取込</a></p>
 
 <div class="uploadGrid debugOnly" id="individualPickers">
   <div class="uploadItem">
@@ -295,11 +285,6 @@ body:not(.debugMode) .debugOnly{display:none !important;}
     <label>QuickNetwork(_quicknetwork*.csv)</label>
     <input type="file" id="file-quicknetwork" accept=".csv,.txt">
     <div class="uploadStatus" id="status-quicknetwork"></div>
-  </div>
-  <div class="uploadItem">
-    <label>車両棚卸一覧(*.csv・任意)</label>
-    <input type="file" id="file-tanaoroshi" accept=".csv,.txt">
-    <div class="uploadStatus" id="status-tanaoroshi"></div>
   </div>
 </div>
 
@@ -400,7 +385,7 @@ body:not(.debugMode) .debugOnly{display:none !important;}
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getDatabase, ref, get, set }
+import { getDatabase, ref, get, set, update }
                              from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { getAuth, signInAnonymously, onAuthStateChanged }
                              from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -437,7 +422,8 @@ async function loadAdsData(){
   try{
     const snap = await get(ref(db, 'adsData'));
     const data = snap.val() || {};
-    ADS_SITES_KEYS.forEach(k => { raw[k] = data[k] || {}; });
+    // 読み込み済みでまだ保存していないサイトの分は、サーバーの内容で上書きしない
+    ADS_SITES_KEYS.forEach(k => { if(!unsavedSites.has(k)) raw[k] = data[k] || {}; });
     noGyohanVins = data.noGyohanVins || {};
     excludedVins = data.excludedVins || {};
     aaPhotoCounts = data.aaPhotoCounts || {};
@@ -517,20 +503,23 @@ async function loadStockTargets(){
   }
 }
 
-// 現在raw(ブラウザ内でパース済みのデータ)をFirebaseへ書き込む。
+// 今回CSV・貼り付けで読み込んだサイトの掲載データだけをFirebaseへ書き込む。
+// update()なので、指定したサイトのパス(adsData/carsensor など)だけが入れ替わり、それ以外のノード
+// (tanaoroshi・aaPhotoCounts・各種フラグ、読み込んでいないサイト)には触れない。
 async function saveAdsData(){
+  if(!unsavedSites.size){
+    setSyncStatus('● 保存するデータがありません(CSVを読み込むか、テキストを貼り付けてください)', 'err');
+    return false;
+  }
   setSyncStatus('保存中…');
   try{
     const now = new Date();
     const label = now.getFullYear()+'/'+String(now.getMonth()+1).padStart(2,'0')+'/'+String(now.getDate()).padStart(2,'0')+' '+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
-    const payload = {};
-    ADS_SITES_KEYS.forEach(k => { payload[k] = raw[k] || {}; });
-    payload.lastUpdated = label;
-    payload.noGyohanVins = noGyohanVins || {}; // 業販不要フラグは上書きせず保持する
-    payload.excludedVins = excludedVins || {}; // 掲載対象外フラグも上書きせず保持する
-    payload.aaPhotoCounts = aaPhotoCounts || {}; // AA画像の枚数(軽量なメタ情報のみ)も上書きせず保持する
-    payload.manualShufuku = manualShufuku || {}; // 修復歴の手動設定も上書きせず保持する
-    await set(ref(db, 'adsData'), payload);
+    const saving = [...unsavedSites];
+    const payload = {lastUpdated: label};
+    saving.forEach(k => { payload[k] = raw[k] || {}; });
+    await update(ref(db, 'adsData'), payload);
+    saving.forEach(k => unsavedSites.delete(k));
     lastLoadedLabel = label;
     document.getElementById('lastUpdated').textContent = 'データ基準日: ' + label;
     setSyncStatus('● 保存完了(Firebaseに反映されました)', 'ok');
@@ -549,7 +538,7 @@ async function toggleNoGyohan(vin){
   else noGyohanVins[vin] = true;
   recompute();
   try{
-    await set(ref(db, 'adsData/noGyohanVins'), noGyohanVins);
+    await set(ref(db, 'adsData/noGyohanVins/' + vin), noGyohanVins[vin] ? true : null);
   } catch(err){
     console.error('toggleNoGyohan error:', err);
     setSyncStatus('● 保存エラー: ' + err.message, 'err');
@@ -581,7 +570,7 @@ async function toggleShufuku(vin){
   manualShufuku[vin] = !current;
   recompute();
   try{
-    await set(ref(db, 'adsData/manualShufuku'), manualShufuku);
+    await set(ref(db, 'adsData/manualShufuku/' + vin), manualShufuku[vin]);
   } catch(err){
     console.error('toggleShufuku error:', err);
     setSyncStatus('● 保存エラー: ' + err.message, 'err');
@@ -699,7 +688,7 @@ async function updateAaPhotoCount(vin, data){
   else delete aaPhotoCounts[vin];
   recompute();
   try{
-    await set(ref(db, 'adsData/aaPhotoCounts'), aaPhotoCounts);
+    await set(ref(db, 'adsData/aaPhotoCounts/' + vin), count > 0 ? count : null);
   } catch(err){
     console.error('updateAaPhotoCount error:', err);
   }
@@ -783,6 +772,7 @@ async function openAaModal(vin){
 }
 
 let raw = {carsensor:{}, goonet:{}, quicknetwork:{}, autoserver:{}, jutentori:{}, tanaoroshi:{}};
+const unsavedSites = new Set(); // 読み込んだがまだ保存していないサイト。保存ではこのサイトのパスだけを書き換える
 let noGyohanVins = {};
 let excludedVins = {}; // 掲載対象外にした車台番号(true)。通常は一覧に表示しない。「対象外も含めすべて表示」ボタンの時だけ表示する
 let showExcluded = false;
@@ -1595,27 +1585,6 @@ function parseAutoserverText(text){
   return out;
 }
 
-function parseTanaoroshiCSV(text){
-  const rowsArr = parseCSV(text);
-  const hIdx = rowsArr.findIndex(r => r.includes('車台番号') && r.includes('車名'));
-  if(hIdx === -1) throw new Error('棚卸CSVのヘッダー行が見つかりません');
-  const header = rowsArr[hIdx];
-  const idx = {}; header.forEach((h,i)=>idx[h]=i);
-  const out = {};
-  for(const r of rowsArr.slice(hIdx+1)){
-    if(r.length <= idx['車台番号']) continue;
-    const vin = normVin(r[idx['車台番号']]);
-    if(!vin) continue;
-    out[vin] = {
-      car_name: (r[idx['車名']]||'').trim(),
-      color: (r[idx['色']]||'').trim(),
-      shaken: (r[idx['車検期限']]||'').trim(),
-      shiire_date: (r[idx['仕入日']]||'').trim(),
-    };
-  }
-  return out;
-}
-
 // JUテントリ: CSVエクスポートがなく、サイト上の一覧表をコピー&ペーストしたテキストを解析する。
 // 実際のコピー結果を調査したところ、タブ区切りの項目が改行をまたいで混在しており、
 // さらに「型式」と「車台番号」の間に区切り文字が全く無く1つのトークンとして連結されている
@@ -1669,7 +1638,6 @@ const PARSERS = {
   quicknetwork: parseQuickNetworkCSV,
   autoserver: parseAutoserverText,
   jutentori: parseJuTentoriText,
-  tanaoroshi: parseTanaoroshiCSV,
 };
 
 // デバッグ用: 保存はせず、貼り付けたテキストが何行に分割され・何件のデータとして
@@ -1733,7 +1701,7 @@ function readFileAsText(file){
 }
 
 function clearUploadInputs(){
-  ['carsensor','goonet','quicknetwork','tanaoroshi'].forEach(key=>{
+  ['carsensor','goonet','quicknetwork'].forEach(key=>{
     const input = document.getElementById('file-'+key);
     if(input) input.value = '';
     setStatus(key, '', '');
@@ -1748,7 +1716,7 @@ function clearUploadInputs(){
 }
 
 document.getElementById('updateDataBtn').addEventListener('click', async ()=>{
-  const fileKeys = ['carsensor','goonet','quicknetwork','tanaoroshi'];
+  const fileKeys = ['carsensor','goonet','quicknetwork'];
   for(const key of fileKeys){
     const input = document.getElementById('file-'+key);
     const file = input.files[0];
@@ -1756,11 +1724,8 @@ document.getElementById('updateDataBtn').addEventListener('click', async ()=>{
     try{
       const text = await readFileAsText(file);
       const parsed = PARSERS[key](text);
-      if(key === 'tanaoroshi'){
-        raw.tanaoroshi = await confirmTanaoroshiDiff(parsed);
-      } else {
-        raw[key] = parsed;
-      }
+      raw[key] = parsed;
+      unsavedSites.add(key);
       setStatus(key, `読込OK: ${Object.keys(parsed).length}件`, 'ok');
     } catch(err){
       setStatus(key, 'エラー: ' + err.message, 'err');
@@ -1773,12 +1738,13 @@ document.getElementById('updateDataBtn').addEventListener('click', async ()=>{
     try{
       const parsed = PARSERS[key](text);
       raw[key] = parsed;
+      unsavedSites.add(key);
       setStatus(key, `読込OK: ${Object.keys(parsed).length}件`, 'ok');
     } catch(err){
       setStatus(key, 'エラー: ' + err.message, 'err');
     }
   }
-  // ドラッグ&ドロップで既にrawへ読み込まれているデータも含めて、現在の内容を保存する
+  // ドラッグ&ドロップで読み込み済みのサイトも含めて保存する
   recompute();
   const ok = await saveAdsData();
   if(ok){
@@ -1867,41 +1833,8 @@ debugModeToggle.addEventListener('change', ()=>{
 });
 document.getElementById('resyncAaBtn').addEventListener('click', resyncAaPhotoCounts);
 
-// 棚卸CSVを再アップロードした際、今のデータにはあるが新しいCSVには無い車台番号を検出し、
-// (今の仕組みでは黙って消えてしまうため)削除前に必ず確認する。差分が無ければ即座に新データを返す。
-function tanaoroshiDiff(newParsed){
-  const current = raw.tanaoroshi || {};
-  const newKeys = new Set(Object.keys(newParsed));
-  return Object.keys(current).filter(vin => !newKeys.has(vin));
-}
-function confirmTanaoroshiDiff(newParsed){
-  const missing = tanaoroshiDiff(newParsed);
-  if(!missing.length) return Promise.resolve(newParsed);
-  return new Promise(resolve=>{
-    const current = raw.tanaoroshi || {};
-    const body = document.getElementById('tanaoroshiDiffBody');
-    body.innerHTML = `<p style="font-size:13px;margin-bottom:10px">新しい棚卸CSVに含まれていない車台番号が${missing.length}件あります。このまま反映すると、該当車両の仕入日・車名・色・車検期限の表示が空欄になります(広告掲載情報は消えません)。</p>
-      <div style="max-height:240px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;margin-bottom:14px">
-        ${missing.map(vin=>`<div style="padding:7px 10px;border-bottom:1px solid var(--border);font-size:12.5px">
-          <b>${vin}</b> <span style="color:var(--text-sub)">${(current[vin]?.car_name||'').replace(/</g,'&lt;')}</span>
-        </div>`).join('')}
-      </div>`;
-    document.getElementById('tanaoroshiDiffOverlay').style.display = 'flex';
-    document.getElementById('tanaoroshiDiffKeepBtn').onclick = ()=>{
-      document.getElementById('tanaoroshiDiffOverlay').style.display = 'none';
-      // 「そのまま残す」：新データを土台にしつつ、消えてしまう分は元のデータを残す(マージ)
-      resolve(Object.assign({}, current, newParsed));
-    };
-    document.getElementById('tanaoroshiDiffDeleteBtn').onclick = ()=>{
-      document.getElementById('tanaoroshiDiffOverlay').style.display = 'none';
-      // 「反映する」：新しいCSVの内容通りに置き換える(従来通りの動作)
-      resolve(newParsed);
-    };
-  });
-}
-
 /* ============ CSVのドラッグ&ドロップ一括振り分け ============ */
-const CSV_AUTO_KEYS = ['carsensor','goonet','quicknetwork','tanaoroshi'];
+const CSV_AUTO_KEYS = ['carsensor','goonet','quicknetwork'];
 async function handleDroppedFiles(fileList){
   const results = [];
   for(const file of fileList){
@@ -1921,13 +1854,12 @@ async function handleDroppedFiles(fileList){
       } catch(err){ /* このパーサーには一致しない。次を試す */ }
     }
     if(matchedKey){
-      if(matchedKey === 'tanaoroshi'){
-        raw.tanaoroshi = await confirmTanaoroshiDiff(parsed);
-      } else {
-        raw[matchedKey] = parsed;
-      }
+      raw[matchedKey] = parsed;
+      unsavedSites.add(matchedKey);
       setStatus(matchedKey, `📥 ドロップで読込OK: ${Object.keys(parsed).length}件 (${file.name})`, 'ok');
       results.push(`「${file.name}」→ ${matchedKey} として${Object.keys(parsed).length}件読込`);
+    } else if(parseCSV(text).some(r => r.includes('車台番号') && r.includes('車名'))){
+      results.push(`⚠「${file.name}」は棚卸CSVのようです。棚卸CSVはハブ(一覧ページ)で取り込んでください`);
     } else {
       results.push(`⚠「${file.name}」はどの形式にも一致しませんでした(デバッグモードから個別選択で確認してください)`);
     }
