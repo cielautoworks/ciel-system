@@ -113,6 +113,7 @@
     .editModalAaCol{flex:none;width:100%;}
     .editAaImgWrap{max-height:50vh;}
   }
+  .listToolbar select{font-size:13px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--text);}
   .filterbtn{font-size:12.5px;padding:7px 14px;border:1px solid var(--border);border-radius:20px;background:var(--filterbtn-bg);color:var(--text-sub);cursor:pointer;font-weight:600;white-space:nowrap;}
   .filterbtn.active{background:var(--filterbtn-active-bg);color:#fff;border-color:var(--sky);}
   details{margin-top:6px;border-top:1px solid var(--border);padding-top:6px;}
@@ -258,6 +259,7 @@
   .paper{
     width:100%;height:100%;aspect-ratio:420/297;background:#fff;padding:1.3em 1.8em;
     display:flex;flex-direction:column;gap:.55em;overflow:hidden;
+    isolation:isolate; /* v1.30:背景アクセント(z-index:-1)を用紙の白地より上・全ての文字や帯より下に置くための基準 */
   }
 
   /* ヘッダー：メーカー・車名・グレード・グレード補記（横並び1行）＋ 修復歴行 */
@@ -326,9 +328,10 @@
     transform-origin:left center;}
   .peG-priceDecTail{font-family:var(--priceFont);font-size:calc(var(--priceDecTailEm)*1em);font-weight:900;line-height:1;}
   .peG-manyen{font-size:calc(var(--suffixEm)*1em);font-weight:var(--manyenWeight,900);line-height:1;font-family:var(--manyenFont);}
-  .peBgAccent{position:absolute;top:50%;left:50%;width:62%;height:62%;transform:translate(-50%,-50%);z-index:0;pointer-events:none;display:none;}
+  .peBgAccent{position:absolute;top:50%;left:50%;width:62%;height:62%;transform:translate(-50%,-50%);z-index:-1;pointer-events:none;display:none;}
   .peBgAccent.on{display:block;}
-  .peBgOutline,.peBgFill{position:absolute;inset:0;}
+  .peBgAccent.front{z-index:0;} /* 「最背面」OFF時(v1.29以前の重なり順) */
+  .peBgOutline,.peBgFill{position:absolute;left:-100%;top:-100%;width:300%;height:300%;}
   @media print{.peRing,.peBgAccent{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
 
   /* 年式・走行距離・車検：強調表示（帯 or 個別バッジの2スタイルを切替可・文字と枠のサイズは別調整） */
@@ -341,6 +344,8 @@
   .hlBand.pillStyle .hlItem{background:#fff;border:calc(var(--hlBorderEm)*.1em) solid var(--headColor);border-radius:.6em;overflow:hidden;}
   .hlBand.pillStyle .hlItem+.hlItem{border-left:calc(var(--hlBorderEm)*.1em) solid var(--headColor);}
   .hlBand.pillStyle .hlItem .k{background:transparent;color:var(--headColor);padding:0;font-size:calc(var(--hlKEm)*1em);font-weight:700;}
+  /* v1.32:背景アクセント表示中は、枠内の塗りを透過して後ろのアクセントを見せる(文字・枠線・見出しの色地はそのまま) */
+  .hlBand.seeThrough,.hlBand.seeThrough .hlItem{background:transparent;}
 
   /* 印刷は常に#printStage内の用紙(複数可)だけを出力する。
      以前は.panel{display:none}だけで済ませていたが、.paper が.panelの子孫だったため
@@ -360,7 +365,7 @@
 
 <div class="panel">
   <div class="topBar">
-    <h1>プライスシート作成（A3横） <span style="font-size:12px;font-weight:400;opacity:.75;">v1.29</span></h1>
+    <h1>プライスシート作成（A3横） <span style="font-size:12px;font-weight:400;opacity:.75;">v1.33</span></h1>
     <a class="btn" href="./index.html">🏠 一覧へ</a>
     <a class="btn" id="backToAdsLink" href="./ads.html" data-base-href="./ads.html">📊 広告掲載へ</a>
     <a class="btn" id="backToPricingLink" href="./pricing.html" data-base-href="./pricing.html">💰 プライシングへ</a>
@@ -397,6 +402,8 @@
       <span class="countHint" id="listCountHint"></span>
       <span style="flex:1"></span>
       <span class="countHint" id="selectedCountHint">0台選択中</span>
+      <select id="bulkTplSelect" title="チェックした車両に適用するテンプレート"></select>
+      <button type="button" class="btn" id="bulkTplBtn" disabled>テンプレート一括変更</button>
       <span class="countHint" id="bulkPrintProgress" style="display:none;"></span>
       <button type="button" class="btn" id="bulkPrintCancelBtn" style="display:none;">印刷を中断</button>
       <button class="btn main" id="printSelectedBtn" disabled>🖨 選択車両を一括印刷</button>
@@ -894,6 +901,8 @@ const MS_PER_DAY = 86400000;
     peHlColor:'#ffffff', peHlAngle:180, peHlPos:42, peHlWidth:12,
     peBgOn:false, peBgColor:'#ffc400', peBgOutlineColor:'#7a4a00', peBgRotate:0, peBgWidth:62, peBgHeight:62, peBgSharp:48,
     peBgPosX:0, peBgPosY:0, // v1.15〜:背景アクセントの上下左右位置調整(自身の幅・高さに対する%オフセット)
+    peBgBehind:true, peBgOutlineWidth:7, // v1.30〜:最背面に表示／アウトラインの太さ(%。7=v1.29以前と同じ)
+    peBgHlThrough:true, // v1.32〜:背景アクセント表示中、年式・走行距離・車検の枠内を透過する
     peManyenExclude:false // v1.09〜:ONで「万円」にはアウトライン・影・グラデーション/ハイライトを適用しない
   });
   // この時点のst(初期値のみ)を「標準」テンプレートの雛形として控えておく。
@@ -905,6 +914,7 @@ const MS_PER_DAY = 86400000;
     peHlColor:'#ffffff', peHlAngle:180, peHlPos:42, peHlWidth:12,
     peBgOn:false, peBgColor:'#ffc400', peBgOutlineColor:'#7a4a00', peBgRotate:0, peBgWidth:62, peBgHeight:62, peBgSharp:48,
     peBgPosX:0, peBgPosY:0,
+    peBgBehind:true, peBgOutlineWidth:7, peBgHlThrough:true,
     peManyenExclude:false};
   var LAST_TPL_KEY='priceSheetLastTemplateId.v1';
   var currentTemplateId=null;
@@ -987,27 +997,54 @@ const MS_PER_DAY = 86400000;
     if(bg){
       var on=!!val('peBgOn');
       bg.classList.toggle('on', on);
+      bg.classList.toggle('front', !val('peBgBehind'));
+      var hlBand=scopeRoot.querySelector('.hlBand');
+      if(hlBand) hlBand.classList.toggle('seeThrough', on && !!val('peBgHlThrough'));
       if(on){
-        var outlineEl=bg.querySelector('.peBgOutline'), fillEl=bg.querySelector('.peBgFill');
-        var spikes=14, outerR=50, innerRatio=(parseFloat(val('peBgSharp'))||48)/100, innerR=outerR*innerRatio;
-        var pts=[];
-        for(var i=0;i<spikes*2;i++){
-          var jitter=Math.sin(i*2.71)*5;
-          var r=(i%2===0? outerR+jitter : innerR+jitter*0.4);
-          var ang=(Math.PI*2*i)/(spikes*2)-Math.PI/2;
-          pts.push((50+r*Math.cos(ang)).toFixed(1)+'% '+(50+r*Math.sin(ang)).toFixed(1)+'%');
-        }
-        var poly='polygon('+pts.join(',')+')';
-        outlineEl.style.clipPath=poly; outlineEl.style.background=val('peBgOutlineColor');
-        outlineEl.style.transform='scale(1.07) rotate('+val('peBgRotate')+'deg)';
-        fillEl.style.clipPath=poly; fillEl.style.background=val('peBgColor');
-        fillEl.style.transform='rotate('+val('peBgRotate')+'deg)';
         bg.style.width=val('peBgWidth')+'%';
         bg.style.height=val('peBgHeight')+'%';
-        // v1.15:位置調整(上下左右)。基準のtranslate(-50%,-50%)に自身の幅・高さに対する%オフセットを加算する。
-        bg.style.transform='translate(calc(-50% + '+val('peBgPosX')+'%), calc(-50% + '+val('peBgPosY')+'%))';
+        // v1.15:位置調整(上下左右)。中央配置を基準に、自身の幅・高さに対する%オフセットを加算する。
+        // v1.33バグ修正:以前はtransform:translate(%)で配置していたが、Chromeの一括印刷(複数ページ)では
+        // 2ページ目以降(最終ページ以外)でtranslateの%がずれ、アクセントが下にずれて印刷されていた。
+        // transformを使わず、left/top(親の幅・高さに対する%)に換算して同じ位置に配置する。
+        var bgW=parseFloat(val('peBgWidth')), bgH=parseFloat(val('peBgHeight'));
+        bg.style.transform='none';
+        bg.style.left=(50-bgW/2+bgW*(parseFloat(val('peBgPosX'))||0)/100)+'%';
+        bg.style.top=(50-bgH/2+bgH*(parseFloat(val('peBgPosY'))||0)/100)+'%';
+        drawBgAccentShapes(scopeRoot, s);
       }
     }
+  }
+  // 背景アクセントの爆発型(塗り+アウトライン)を描く。
+  // v1.33:回転・拡大にCSSのtransformを使うと一括印刷(複数ページ)でずれるため、回転・拡大を
+  // 計算済みの頂点座標としてclip-pathに焼き込む。回転の計算には実際の縦横比が必要なので、
+  // レイアウト確定後(applyPeOutlineUniformWidth)にも呼び直す。
+  function drawBgAccentShapes(scopeRoot, settings){
+    var s = settings || {};
+    function val(k){ return (s[k]!=null) ? s[k] : PE_DEFAULTS[k]; }
+    var bg=scopeRoot.querySelector('.peBgAccent');
+    if(!bg || !val('peBgOn')) return;
+    var ratio=(bg.offsetWidth>0 && bg.offsetHeight>0) ? bg.offsetHeight/bg.offsetWidth : 1;
+    var rad=(parseFloat(val('peBgRotate'))||0)*Math.PI/180, cos=Math.cos(rad), sin=Math.sin(rad);
+    var spikes=14, outerR=50, innerRatio=(parseFloat(val('peBgSharp'))||48)/100, innerR=outerR*innerRatio;
+    function polygon(scale){
+      var pts=[];
+      for(var i=0;i<spikes*2;i++){
+        var jitter=Math.sin(i*2.71)*5;
+        var r=(i%2===0? outerR+jitter : innerR+jitter*0.4);
+        var ang=(Math.PI*2*i)/(spikes*2)-Math.PI/2;
+        var dx=r*Math.cos(ang), dy=r*Math.sin(ang);
+        var x=50+(dx*cos-dy*sin*ratio)*scale;
+        var y=50+(dx*sin/ratio+dy*cos)*scale;
+        // 描画要素は親の3倍の大きさ(上下左右に1個分ずつ余白)なので、その座標系に換算する
+        pts.push(((x+100)/3).toFixed(2)+'% '+((y+100)/3).toFixed(2)+'%');
+      }
+      return 'polygon('+pts.join(',')+')';
+    }
+    var outlineEl=bg.querySelector('.peBgOutline'), fillEl=bg.querySelector('.peBgFill');
+    var outlineScale=1+(parseFloat(val('peBgOutlineWidth'))||0)/100;
+    outlineEl.style.clipPath=polygon(outlineScale); outlineEl.style.background=val('peBgOutlineColor');
+    fillEl.style.clipPath=polygon(1); fillEl.style.background=val('peBgColor');
   }
   // アウトラインのリング(peRing)には実テキストの複製を表示するだけなので、
   // priceNum/priceDecTailの文字が変わるたびにこちらも同期する(万円は固定文字なので同期不要)。
@@ -1027,6 +1064,7 @@ const MS_PER_DAY = 86400000;
   // 必ず各要素のfont-sizeが確定した後（fitPriceWidth系の呼び出し後）に実行すること。
   function applyPeOutlineUniformWidth(scopeRoot, settings){
     var s = settings || {};
+    drawBgAccentShapes(scopeRoot, s);
     function val(k){ return (s[k]!=null) ? s[k] : PE_DEFAULTS[k]; }
     var rings = scopeRoot.querySelectorAll('.peRing');
     if(!val('peOutlineUniform')){
@@ -1297,8 +1335,11 @@ const MS_PER_DAY = 86400000;
   var peBgBody=document.createElement('div');
   var peBgOnC=peCheckRow('背景アクセントを表示','peBgOn',peBox,function(){peBgBody.style.display=st.peBgOn?'':'none';});
   peBox.appendChild(peBgBody);
+  peCheckRow('すべての文字・帯の後ろに表示（最背面）','peBgBehind',peBgBody);
+  peCheckRow('年式・走行距離・車検の枠内を透過する','peBgHlThrough',peBgBody);
   var peBgColorI=peColorRow('色','peBgColor',peBgBody);
-  var peBgOutlineColorI=peColorRow('縁取り色','peBgOutlineColor',peBgBody);
+  var peBgOutlineColorI=peColorRow('アウトラインの色','peBgOutlineColor',peBgBody);
+  peRangeRow('アウトラインの太さ','peBgOutlineWidth',0,30,.5,peBgBody);
   peRangeRow('回転','peBgRotate',0,360,1,peBgBody);
   peRangeRow('横幅(%)','peBgWidth',30,150,1,peBgBody);
   peRangeRow('縦幅(%)','peBgHeight',30,150,1,peBgBody);
@@ -1832,7 +1873,7 @@ function buildTemplatesList(){
   tabsWrap.innerHTML = templates.map(function(t){
     return '<button type="button" class="viewTab" data-tplid="'+t.id+'">'+escapeHtml(t.name)+'</button>';
   }).join('');
-  ['tplCopySrc','tplCopyDst'].forEach(function(selId){
+  ['tplCopySrc','tplCopyDst','bulkTplSelect'].forEach(function(selId){
     var sel=document.getElementById(selId);
     var prev=sel.value;
     sel.innerHTML = templates.map(function(t){ return '<option value="'+t.id+'">'+escapeHtml(t.name)+'</option>'; }).join('');
@@ -2170,6 +2211,7 @@ function updateSelectedCount(){
   var n=rows.filter(function(r){ return r.printTarget; }).length;
   document.getElementById('selectedCountHint').textContent = n+'台選択中';
   document.getElementById('printSelectedBtn').disabled = n===0;
+  document.getElementById('bulkTplBtn').disabled = n===0;
 }
 
 async function setPrintTarget(vin, checked){
@@ -2186,6 +2228,30 @@ async function setRowTemplate(vin, templateId){
   try{ await set(ref(db,'priceTagData/'+vin+'/templateId'), templateId); }
   catch(err){ console.error('templateId save error:', err); }
 }
+
+// v1.31:チェックした車両(printTarget)のテンプレートをまとめて変更する。対象は一括印刷と同じく、
+// 検索・絞込で画面から隠れているチェック済み車両も含む(確認画面に台数を表示する)。
+async function setTemplateForSelected(){
+  var templateId=document.getElementById('bulkTplSelect').value;
+  var tpl=priceTagTemplates[templateId];
+  var targets=rows.filter(function(r){ return r.printTarget; });
+  if(!tpl || !targets.length) return;
+  var hidden=targets.filter(function(r){ return lastVisibleVins.indexOf(r.vin)<0; }).length;
+  var msg='チェックした'+targets.length+'台のテンプレートを「'+(tpl.name||'')+'」に変更します。'+
+    (hidden?'\n(うち'+hidden+'台は、現在の検索・絞込・表示対象では画面に出ていない車両です)':'')+'\nよろしいですか？';
+  if(!window.confirm(msg)) return;
+  var updates={};
+  targets.forEach(function(r){ updates['priceTagData/'+r.vin+'/templateId']=templateId; });
+  try{
+    await update(ref(db), updates);
+    targets.forEach(function(r){ r.templateId=templateId; });
+    renderList();
+  }catch(err){
+    console.error('bulk template save error:', err);
+    alert('テンプレートの一括変更に失敗しました: '+err.message);
+  }
+}
+document.getElementById('bulkTplBtn').addEventListener('click', setTemplateForSelected);
 
 // 修復歴スイッチ(ON=修復歴あり)。pricing.htmlの小売対象スイッチと同じく、即時に保存する。
 async function setRepair(vin, checked){
