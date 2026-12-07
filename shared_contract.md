@@ -1,6 +1,6 @@
 # ciel-system 共通仕様書（アプリ間の「契約」部分のみ）
 
-最終更新: 2026-10-20
+最終更新: 2026-12-07
 
 ## この文書の位置づけ
 
@@ -66,6 +66,21 @@ const firebaseConfig = {
 - `aaPhotos` のキーがツールによって違う(car-app: 生のVIN、ads.html: canonicalVinMapの正式番号、その他: normVin)。
 - ハブとpricing.htmlは、棚卸CSVから `stock` に新規登録する時にVINを正規化して保存している(3章の「生の表記のまま」と異なる)。
 
+**棚卸CSVの取込はハブに一本化する(2026-12-07決定・移行中)**
+
+取込場所によって価格が入らない・車名の表記が違うなど結果がばらついていたため、棚卸CSV(車両棚卸一覧)の取込はハブ(index.html)だけで行う。移行が終わったら、上の表の `stock`・`adsData/tanaoroshi`・`pricingData`・`newsLog` の行もこの内容に合わせて書き換える。
+- **ハブ**: 1回の取込で次をまとめて行う。文字コードは自動判定(BOM付きUTF-8・BOMなしUTF-8・Shift-JIS)。見出し行は「車台番号」と「車名」を含む行で探す。
+  - 未登録車の新規登録: `stock`(`price`=仕入金額列、`total`=合計列もそのまま入れる)、`adsData/tanaoroshi`、`newsLog`。
+  - 登録済みの車の更新: `stock` の `color, name, year, shaken, sup, date, price, total` と tanaoroshi の4項目を、差分の確認画面で承認した項目だけ項目単位で更新する。**CSVの値が空欄・0円の項目では既存値を上書きしない。**
+  - 原価: `pricingData/{normVin}/manualCost` = 税抜仕入金額(円の整数に四捨五入)。1台ずつ承認でき、空欄・0円は書かない。juHistoryに落札(rakusatsu)記録がある車は従来どおり書かない。
+  - 車名の表記: `stock.name` はcar-appと同じ方式(英数字を全角)で保存する。`tanaoroshi.car_name` はCSVのまま。差分判定は NFKC で正規化して比べ、表記だけの違いでは「変更あり」にしない。
+  - stockArchive にある車台番号(再仕入の可能性): 確認画面に別枠で出し、初期状態はチェックなし(承認した時だけ新規登録)。
+  - リサイクル列は現時点では取り込まない(取り込む場合はユーザーに確認してから)。
+  - 書き込みはすべて `update()` の項目単位。ノードやレコードを丸ごと `set()` しない。
+- **pricing.html・ads.html**: 棚卸CSVの取込ボタンをやめ、ハブへのリンクに置き換える(pricing.html の精算書CSV取込は対象外で、そのまま残す)。
+- **car-app**: 新規登録用のCSV取込をやめ、ハブへのリンクに置き換える。「棚卸更新」は、CSVに無い在庫車(納車済み等)の処理だけに絞り、既存車の項目上書きはしない。CSVの文字コードは自動判定にする。
+- **全員**: 共有ノードを、画面に読み込んだ古い内容で丸ごと書き戻さない(pricing.html の保存、ads.html の「データ更新」が該当。項目単位の `update()` にする)。
+
 **注意**: `stock.price`・`stock.total`は棚卸CSV由来だが用途が未確認。推測で原価・粗利計算等に使わないこと(使う場合は必ずユーザーに確認する)。
 
 ## 3. 車台番号(VIN)の正規化・突合ルール
@@ -107,6 +122,7 @@ function normVin(v){ return (v||'').replace(/\s+/g,'').toUpperCase(); }
 | `pricing.html` | `cielautoworks/ciel-system` | `pricing.html` |
 | `pricetag.html` | `cielautoworks/ciel-system` | `pricetag.html`(2026-10-16にGitHub上の存在を確認済み) |
 | `flyer.html` | `cielautoworks/ciel-system` | `flyer.html`(チラシ作成。2026-10-20新規。ハブにリンクあり) |
+| `analysis.html` | `cielautoworks/ciel-system` | `analysis.html`(分析。2026-12-07新規。ハブに「分析」リンク。当面は既存ノードの読み取りのみ) |
 
 既知の未対応事項: `ciel-system`リポジトリ内に、正しい`ju-history.html`とは別にハイフンなしの`juhistory.html`という重複ファイルが存在する(過去のリネームミスの残骸)。削除は破壊的操作のため未実施。
 
