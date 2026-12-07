@@ -202,7 +202,6 @@ table.diffTable td.diffNew{color:var(--danger-text);font-weight:600;}
 .diffModalBtnRow button{flex:1;padding:9px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;}
 #diffApplyBtn{background:var(--sky);color:#fff;border:none;}
 #diffCancelBtn{background:transparent;border:2px solid var(--border);color:var(--text-sub);}
-#aaMismatchOkBtn{background:var(--sky);color:#fff;border:none;}
 .settingsPanel{background:var(--card);border:2px solid var(--border);border-radius:14px;padding:22px 24px;width:320px;max-width:90vw;}
 .settingsPanel h3{margin:0 0 16px;font-size:15px;font-weight:600;color:var(--text);}
 .settingsRow{display:flex;justify-content:space-between;align-items:center;padding:12px 0;}
@@ -249,7 +248,7 @@ table.diffTable td.diffNew{color:var(--danger-text);font-weight:600;}
 <header>
 <div class="header-row">
   <div>
-    <h1>プライシングツール <span style="font-size:12px;font-weight:400;opacity:.75;">v1.21</span></h1>
+    <h1>プライシングツール <span style="font-size:12px;font-weight:400;opacity:.75;">v1.22</span></h1>
     <p>原価から総額下限・業販下限を算出し、車体価格に対する粗利をランク表示します。※データはFirebaseで共有されます</p>
   </div>
   <div style="display:flex;gap:8px;flex-shrink:0;">
@@ -277,7 +276,7 @@ table.diffTable td.diffNew{color:var(--danger-text);font-weight:600;}
 
 <div class="sectionTitle"><span class="num">1</span>データ取込み</div>
 <details class="uploadPanel">
-<summary>📂 精算書CSV・棚卸CSVを取り込んでデータを更新(ju-history.html・ciel-systemハブと同じ取込みロジックです)</summary>
+<summary>📂 精算書CSVを取り込んでデータを更新(ju-history.htmlと同じ取込みロジックです)</summary>
 <div class="uploadGrid">
   <div>
     <div class="dropZone" id="seisanDropZone">
@@ -288,12 +287,10 @@ table.diffTable td.diffNew{color:var(--danger-text);font-weight:600;}
     <div class="uploadStatus" id="seisanUploadStatus"></div>
   </div>
   <div>
-    <div class="dropZone" id="tanaCsvDropZone">
-      <p>📄 棚卸CSVをドラッグ&ドロップ</p>
-      <span>新規車台番号を登録(adsData/tanaoroshi・stockノードに保存・ciel-systemハブと共有)。登録済み車両(在庫)も、色・車名・年式・車検期限・仕入先・仕入日がCSVと異なる場合は確認画面で項目ごとに更新できます。既存車両も車両代金(税抜仕入金額)を比較し、非AA仕入車両はプライシングの車両代金との差分を確認画面で反映可否選択、AA仕入車両は精算書とのずれを表示のみで通知します。</span>
-    </div>
-    <input type="file" id="tanaCsvFileInput" accept=".csv" style="display:none">
-    <div class="uploadStatus" id="tanaCsvUploadStatus"></div>
+    <a class="dropZone" href="./index.html" style="display:block;text-decoration:none;">
+      <p>📄 棚卸CSVはハブで取込</p>
+      <span>車両の新規登録・情報更新・車両代金の取込は、ciel-systemハブ(一覧ページ)で行います。タップするとハブを開きます。</span>
+    </a>
   </div>
 </div>
 </details>
@@ -442,7 +439,7 @@ table.diffTable td.diffNew{color:var(--danger-text);font-weight:600;}
   </div>
 </div>
 
-<!-- 車両代金 差分確認モーダル(精算書CSV取込み・棚卸CSV取込みで共用) -->
+<!-- 車両代金 差分確認モーダル(精算書CSV取込み) -->
 <div class="overlay" id="diffConfirmOverlay">
   <div class="diffModalPanel">
     <div class="aaModalHeader">
@@ -461,46 +458,6 @@ table.diffTable td.diffNew{color:var(--danger-text);font-weight:600;}
   </div>
 </div>
 
-<!-- AA仕入車両の車両代金ずれ注意喚起(表示のみ・書き込みなし) -->
-<div class="overlay" id="aaMismatchOverlay">
-  <div class="diffModalPanel">
-    <div class="aaModalHeader">
-      <h3>AA仕入車両の車両代金ずれ(要確認・自動反映なし)</h3>
-      <button class="modalCloseX" id="aaMismatchCloseX">✕</button>
-    </div>
-    <p class="diffNote">以下の車両はAA仕入(精算書に落札記録あり)のため原価は精算書の値から自動計算されますが、棚卸CSVの税抜仕入金額と精算書の車両代金が一致しません。どちらが正しいか手動でご確認ください(このツールからは書き込みしません)。</p>
-    <table class="diffTable">
-      <thead><tr><th>車台番号</th><th>車名</th><th>棚卸CSVの税抜仕入金額</th><th>精算書の車両代金</th></tr></thead>
-      <tbody id="aaMismatchTableBody"></tbody>
-    </table>
-    <div class="diffModalBtnRow">
-      <button id="aaMismatchOkBtn">確認しました</button>
-    </div>
-  </div>
-</div>
-<!-- 登録済み車両の情報更新(棚卸CSV)の確認モーダル -->
-<div class="overlay" id="infoDiffOverlay">
-  <div class="diffModalPanel">
-    <div class="aaModalHeader">
-      <h3>登録済み車両の情報更新(棚卸CSV)</h3>
-      <button class="modalCloseX" id="infoDiffCloseX">✕</button>
-    </div>
-    <p class="diffNote">以下の登録済み車両は、棚卸CSVの内容が現在の登録内容と異なります。更新する項目にチェックを付けて「反映する」を押してください。car-appで手入力した内容も、チェックした項目は上書きされます(CSVが空欄の項目は対象外です)。</p>
-    <div style="display:flex;gap:8px;margin-bottom:8px;">
-      <button class="filterbtn" id="infoDiffAllOn" type="button">すべて選択</button>
-      <button class="filterbtn" id="infoDiffAllOff" type="button">すべて解除</button>
-    </div>
-    <table class="diffTable">
-      <thead><tr><th></th><th>車名</th><th>車台番号</th><th>項目</th><th>今の値</th><th>新しい値</th></tr></thead>
-      <tbody id="infoDiffTableBody"></tbody>
-    </table>
-    <p class="diffNote" id="infoDiffMsg" style="margin:10px 0 0;"></p>
-    <div class="diffModalBtnRow">
-      <button id="infoDiffApplyBtn">反映する(チェックした項目のみ)</button>
-      <button id="infoDiffCancelBtn" style="background:transparent;border:2px solid var(--border);color:var(--text-sub);">キャンセル(反映しない)</button>
-    </div>
-  </div>
-</div>
 <div class="aaZoomOverlay" id="aaZoomOverlay">
   <img id="aaZoomImg" src="">
 </div>
@@ -870,35 +827,32 @@ function updateSortHeaderUI(){
   });
 }
 
-// ===== 保存(デバウンス。フィールドごとではなく車両単位でpricingData/{vin}を書き込む) =====
+// ===== 保存(デバウンス。画面で編集した項目だけをpricingData/{vin}にupdateする) =====
+// pricingDataはハブもmanualCostを書くため、レコード全体をsetしない(読込み時点の古い値で上書きしてしまうため)。
 const saveTimers = {};
-function scheduleSave(vin){
+const pendingSaves = {}; // vin -> { 項目パス: 値 }(値は入力した時点のもの)
+function scheduleSave(vin, changes){
   const statusEl = document.getElementById('saveStatus');
   statusEl.textContent = '保存待ち…';
   statusEl.className = 'saveStatus';
+  pendingSaves[vin] = Object.assign(pendingSaves[vin] || {}, changes);
   if(saveTimers[vin]) clearTimeout(saveTimers[vin]);
   saveTimers[vin] = setTimeout(()=> doSave(vin), 800);
 }
 async function doSave(vin){
-  const v = vehicles.find(x=>x.vin===vin);
-  if(!v) return;
+  const changes = pendingSaves[vin];
+  if(!changes) return;
+  delete pendingSaves[vin];
   const statusEl = document.getElementById('saveStatus');
   statusEl.textContent = '保存中…';
   statusEl.className = 'saveStatus saving';
   try{
-    const payload = {
-      extraCost: { shaken:v.extra.shaken||0, kashu:v.extra.kashu||0, rikuso:v.extra.rikuso||0 }, // 出品料はju-history集計の自動計算のため保存しない
-      body: v.body, as: v.as,
-      marginTotal: v.marginTotal, marginWholesale: v.marginWholesale,
-      retailTarget: v.retailTarget,
-      updatedAt: Date.now(),
-    };
-    if(!v.hasSeisan){ payload.manualCost = v.manualCost||0; payload.manualRecycle = v.manualRecycle||0; }
-    await set(ref(db, `pricingData/${vin}`), payload);
+    await update(ref(db, `pricingData/${vin}`), { ...changes, updatedAt: Date.now() });
     statusEl.textContent = '✓ 保存しました(' + vin + ')';
     statusEl.className = 'saveStatus ok';
   }catch(err){
     console.error('doSave error:', err);
+    pendingSaves[vin] = Object.assign({}, changes, pendingSaves[vin]); // 次の保存で再送(後から入力した値を優先)
     statusEl.textContent = '● 保存エラー: ' + err.message;
     statusEl.className = 'saveStatus';
   }
@@ -970,7 +924,7 @@ function renderTable(){
       const v = vehicles.find(x=>x.vin===vin);
       if(!v) return;
       v.retailTarget = e.target.checked;
-      scheduleSave(vin);
+      scheduleSave(vin, { retailTarget: v.retailTarget });
       renderTable(); // 対象外に切り替えた場合、非表示設定なら一覧から消えるため再描画
     });
   });
@@ -980,7 +934,7 @@ function renderTable(){
       const v = vehicles.find(x=>x.vin===vin);
       v.extra[field] = Number(e.target.value)||0;
       updateRowCalc(vin);
-      scheduleSave(vin);
+      scheduleSave(vin, { [`extraCost/${field}`]: v.extra[field] });
     });
   });
   tbody.querySelectorAll('.priceInput[data-field]').forEach(inp=>{
@@ -989,7 +943,7 @@ function renderTable(){
       const v = vehicles.find(x=>x.vin===vin);
       v[field] = e.target.value==='' ? null : Number(e.target.value)*1000;
       updateRowCalc(vin);
-      scheduleSave(vin);
+      scheduleSave(vin, { [field]: v[field] });
     });
   });
   tbody.querySelectorAll('[data-action="detail"]').forEach(btn=>{
@@ -1082,11 +1036,24 @@ function openDetail(vin){
   document.getElementById('mMarginTotal').value = v.marginTotal!=null ? v.marginTotal : MARGIN_TOTAL_DEFAULT;
   document.getElementById('mMarginWholesale').value = v.marginWholesale!=null ? v.marginWholesale : MARGIN_WHOLESALE_DEFAULT;
 
-  updateModalResult(false);
+  updateModalResult();
   document.getElementById('detailOverlay').classList.add('open');
 }
 
-function updateModalResult(triggerSave){
+// 詳細モーダルの入力欄id → [保存先の項目パス, 値の取り出し方]
+const MODAL_SAVE_FIELDS = {
+  mManualCost:      ['manualCost',       v=>v.manualCost],
+  mManualRecycle:   ['manualRecycle',    v=>v.manualRecycle],
+  mShaken:          ['extraCost/shaken', v=>v.extra.shaken],
+  mKashu:           ['extraCost/kashu',  v=>v.extra.kashu],
+  mRikuso:          ['extraCost/rikuso', v=>v.extra.rikuso],
+  mBody:            ['body',             v=>v.body],
+  mAS:              ['as',               v=>v.as],
+  mMarginTotal:     ['marginTotal',      v=>v.marginTotal],
+  mMarginWholesale: ['marginWholesale',  v=>v.marginWholesale],
+};
+// editedId: ユーザーが編集した入力欄のid(開いた直後の再計算では指定しない=保存しない)
+function updateModalResult(editedId){
   const v = vehicles.find(x=>x.vin===currentVin);
   if(!v) return;
   if(!v.hasSeisan){
@@ -1118,14 +1085,15 @@ function updateModalResult(triggerSave){
   rProfit.style.color = (diff==null) ? 'var(--text-muted)' : (diff>=0 ? 'var(--ok-text)' : 'var(--danger-text)');
   document.getElementById('rRank').innerHTML = rank ? `<span class="rankBadge ${rank}">${rank}</span>` : `<span class="rankBadge none">―</span>`;
 
-  if(triggerSave!==false){
+  if(editedId){
+    const [path, valueOf] = MODAL_SAVE_FIELDS[editedId];
     updateRowCalc(v.vin);
-    scheduleSave(v.vin);
+    scheduleSave(v.vin, { [path]: valueOf(v) });
   }
 }
 
-['mManualCost','mManualRecycle','mShaken','mKashu','mRikuso','mBody','mAS','mMarginTotal','mMarginWholesale'].forEach(id=>{
-  document.getElementById(id).addEventListener('input', ()=>{ updateModalResult(true); });
+Object.keys(MODAL_SAVE_FIELDS).forEach(id=>{
+  document.getElementById(id).addEventListener('input', ()=>{ updateModalResult(id); });
 });
 
 document.getElementById('mCloseBtn').addEventListener('click', ()=>{
@@ -1239,10 +1207,8 @@ function openAaZoom(src){
 async function updateAaPhotoCount(vin, data){
   const count = [data?.img1, data?.img2].filter(Boolean).length;
   try{
-    const snap = await get(ref(db, 'adsData/aaPhotoCounts'));
-    const counts = snap.val() || {};
-    if(count > 0) counts[vin] = count; else delete counts[vin];
-    await set(ref(db, 'adsData/aaPhotoCounts'), counts);
+    // 他ツールの更新を消さないよう、この車の分だけ書く(0枚はnull=削除)
+    await update(ref(db, 'adsData/aaPhotoCounts'), { [vin]: count > 0 ? count : null });
     aaPhotoCounts[vin] = count;
     const v = vehicles.find(x=>x.vin===vin);
     if(v){ v.aaCount = count; renderTable(); }
@@ -1564,171 +1530,6 @@ function showSeisanDiffConfirm(changed, statusEl, importedCount){
   };
 }
 
-// 棚卸CSV(税抜仕入金額)と既存の車両代金(手動入力・非AA車両のみ)との差分確認モーダル
-function showTanaCostDiffConfirm(costDiffs, statusEl, onDone){
-  const overlay = document.getElementById('diffConfirmOverlay');
-  document.getElementById('diffModalTitle').textContent = '車両代金の変更確認(棚卸CSV・非AA仕入車両)';
-  document.getElementById('diffModalNote').textContent = '以下の非AA仕入車両は、棚卸CSVの税抜仕入金額とプライシングツールの車両代金(手動入力)が異なります(未入力を含む)。反映する場合は「反映する」を押してください。';
-  document.getElementById('diffModalCol3').textContent = '';
-  const tbody = document.getElementById('diffTableBody');
-  tbody.innerHTML = costDiffs.map(d=>`
-    <tr>
-      <td class="vin">${d.vin}</td>
-      <td>${d.name||''}</td>
-      <td></td>
-      <td class="diffOld">${d.oldVal==null ? '(未入力)' : '¥'+d.oldVal.toLocaleString('ja-JP')}</td>
-      <td class="diffNew">¥${d.newVal.toLocaleString('ja-JP')}</td>
-    </tr>
-  `).join('');
-  overlay.classList.add('open');
-
-  const close = ()=>{ overlay.classList.remove('open'); };
-  document.getElementById('diffCloseX').onclick = ()=>{ close(); onDone(0); };
-  document.getElementById('diffCancelBtn').onclick = ()=>{ close(); onDone(0); };
-  document.getElementById('diffApplyBtn').onclick = async ()=>{
-    const updates = {};
-    costDiffs.forEach(d=>{ updates[`pricingData/${d.vin}/manualCost`] = d.newVal; });
-    await update(ref(db), updates);
-    close();
-    await loadAll();
-    onDone(costDiffs.length);
-  };
-}
-
-// ===== 登録済み車両の情報更新(棚卸CSV) =====
-// stockの車(stockArchiveは対象外)について、棚卸CSVの値と現在値を比較する。更新できるのは下の6項目だけ。
-// CSV側が空欄の項目は「差分なし」。比較値は新規登録時と同じ整形(車名=toFullWidth、年式・車検・仕入日=fmtDate)。
-const INFO_FIELDS = [
-  { field:'color',  label:'色',       csv:'color',  fmt:s=>s,           tana:'color' },
-  { field:'name',   label:'車名',     csv:'name',   fmt:toFullWidth,    tana:'car_name' },
-  { field:'year',   label:'年式',     csv:'year',   fmt:fmtDate,        tana:null },
-  { field:'shaken', label:'車検期限', csv:'shaken', fmt:fmtDate,        tana:'shaken' },
-  { field:'sup',    label:'仕入先',   csv:'sup',    fmt:s=>s,           tana:null },
-  { field:'date',   label:'仕入日',   csv:'date',   fmt:fmtDate,        tana:'shiire_date' },
-];
-function escHtml(s){
-  return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-function collectStockInfoDiffs(rowsArr, hIdx, idx, g, stockObj, tanaObj){
-  const stockByVin = {};
-  Object.entries(stockObj || {}).forEach(([id, rec])=>{
-    if(!rec || !rec.vin) return;
-    const vin = normVin(rec.vin);
-    (stockByVin[vin] = stockByVin[vin] || []).push({ id, rec });
-  });
-  const diffs = [];
-  const seen = new Set(); // 同じ車台番号がCSVに複数行ある場合は最初の行のみ
-  for(const row of rowsArr.slice(hIdx+1)){
-    const first = g(row, 0);
-    if(!first || !/^(平成|令和|昭和|\d{4})/.test(first)) continue;
-    const vin = normVin(g(row, idx.vin));
-    if(!vin || seen.has(vin) || !stockByVin[vin]) continue;
-    seen.add(vin);
-    const tanaExists = !!(tanaObj && tanaObj[vin] && typeof tanaObj[vin] === 'object');
-    stockByVin[vin].forEach(({id, rec})=>{
-      INFO_FIELDS.forEach(f=>{
-        const raw = g(row, idx[f.csv]);
-        if(raw === '') return;
-        const newVal = f.fmt(raw);
-        if(newVal === '' || newVal == null) return;
-        const oldVal = String(rec[f.field] == null ? '' : rec[f.field]).trim();
-        if(oldVal === String(newVal).trim()) return;
-        diffs.push({ id, vin, carName: rec.name || '', field:f.field, label:f.label,
-          oldVal, newVal: String(newVal).trim(),
-          tanaField: (f.tana && tanaExists) ? f.tana : null, rawVal: raw });
-      });
-    });
-  }
-  return diffs;
-}
-
-function showStockInfoDiffConfirm(diffs, statusEl, onDone){
-  const overlay = document.getElementById('infoDiffOverlay');
-  const tbody = document.getElementById('infoDiffTableBody');
-  const msgEl = document.getElementById('infoDiffMsg');
-  const applyBtn = document.getElementById('infoDiffApplyBtn');
-  msgEl.textContent = ''; msgEl.style.color = '';
-  tbody.innerHTML = diffs.map((d,i)=>`
-    <tr>
-      <td><input type="checkbox" class="infoDiffCk" data-i="${i}" checked></td>
-      <td>${escHtml(displayCarName(d.carName))}</td>
-      <td class="vin">${escHtml(d.vin)}</td>
-      <td>${escHtml(d.label)}</td>
-      <td class="diffOld">${d.oldVal==='' ? '(空欄)' : escHtml(d.oldVal)}</td>
-      <td class="diffNew">${escHtml(d.newVal)}</td>
-    </tr>
-  `).join('');
-  const cks = ()=> Array.from(tbody.querySelectorAll('.infoDiffCk'));
-  document.getElementById('infoDiffAllOn').onclick = ()=> cks().forEach(c=> c.checked = true);
-  document.getElementById('infoDiffAllOff').onclick = ()=> cks().forEach(c=> c.checked = false);
-  applyBtn.disabled = false;
-  overlay.classList.add('open');
-
-  const close = ()=>{ overlay.classList.remove('open'); };
-  document.getElementById('infoDiffCloseX').onclick = ()=>{ close(); onDone(0, 0); };
-  document.getElementById('infoDiffCancelBtn').onclick = ()=>{ close(); onDone(0, 0); };
-  applyBtn.onclick = async ()=>{
-    const selected = cks().filter(c=>c.checked).map(c=> diffs[Number(c.dataset.i)]);
-    if(!selected.length){ close(); onDone(0, 0); return; }
-    applyBtn.disabled = true;
-    msgEl.style.color = ''; msgEl.textContent = '反映中…';
-    try{
-      // 書く直前に、stock/<id> が今も存在するか確認する(存在しないidに書くと不完全なレコードができるため)
-      const ids = Array.from(new Set(selected.map(d=>d.id)));
-      const exists = await Promise.all(ids.map(id=> get(ref(db, `stock/${id}`)).then(s=>s.exists())));
-      const okIds = new Set(ids.filter((id,i)=>exists[i]));
-      const targets = selected.filter(d=>okIds.has(d.id));
-      const skipped = ids.length - okIds.size;
-      // adsData/tanaoroshi/<vin> も、書く直前に今も存在するか確認する(無ければ項目だけの不完全なレコードができるため書かない)
-      const tanaVinList = Array.from(new Set(targets.filter(d=>d.tanaField).map(d=>d.vin)));
-      const tanaExistFlags = await Promise.all(tanaVinList.map(vin=> get(ref(db, `adsData/tanaoroshi/${vin}`)).then(s=>s.exists())));
-      const okTanaVins = new Set(tanaVinList.filter((vin,i)=>tanaExistFlags[i]));
-      const updates = {};
-      targets.forEach(d=>{
-        updates[`stock/${d.id}/${d.field}`] = d.newVal;
-        if(d.tanaField && d.rawVal !== '' && okTanaVins.has(d.vin)) updates[`adsData/tanaoroshi/${d.vin}/${d.tanaField}`] = d.rawVal;
-      });
-      const updatedIds = new Set(targets.map(d=>d.id));
-      if(targets.length){
-        await update(ref(db), updates);
-        // 画面内のデータも更新(一覧に即反映)
-        targets.forEach(d=>{
-          if(stock[d.id]) stock[d.id][d.field] = d.newVal;
-          const v = vehicles.find(x=>x.vin===d.vin && x.stockStatus==='stock');
-          if(v && ['name','color','date','sup'].includes(d.field)) v[d.field] = d.newVal;
-        });
-        renderTable();
-        const newsId = 'n' + Date.now() + Math.random().toString(36).slice(2,6);
-        await set(ref(db, `newsLog/${newsId}`), {ts: Date.now(), vin: '', message: `登録済みの車 ${updatedIds.size}台の情報を更新しました`});
-      }
-      close();
-      onDone(updatedIds.size, skipped);
-    }catch(err){
-      console.error('showStockInfoDiffConfirm apply error:', err);
-      msgEl.style.color = 'var(--danger-text)';
-      msgEl.textContent = '● 反映エラー: ' + err.message + '(一部だけ反映されている可能性があります。「最新を取得」で確認してください)';
-      applyBtn.disabled = false;
-    }
-  };
-}
-
-// AA仕入車両の棚卸CSV(税抜仕入金額)と精算書の車両代金のずれ(表示のみ・書き込みなし)
-function showAaMismatchAlert(aaMismatches){
-  const overlay = document.getElementById('aaMismatchOverlay');
-  const tbody = document.getElementById('aaMismatchTableBody');
-  tbody.innerHTML = aaMismatches.map(d=>`
-    <tr>
-      <td class="vin">${d.vin}</td>
-      <td>${d.name||''}</td>
-      <td class="diffNew">¥${d.csvVal.toLocaleString('ja-JP')}</td>
-      <td class="diffOld">¥${d.juVal.toLocaleString('ja-JP')}</td>
-    </tr>
-  `).join('');
-  overlay.classList.add('open');
-  const close = ()=>{ overlay.classList.remove('open'); };
-  document.getElementById('aaMismatchCloseX').onclick = close;
-  document.getElementById('aaMismatchOkBtn').onclick = close;
-}
 const seisanDropZone = document.getElementById('seisanDropZone');
 const seisanFileInput = document.getElementById('seisanFileInput');
 const seisanUploadStatus = document.getElementById('seisanUploadStatus');
@@ -1750,16 +1551,7 @@ seisanDropZone.addEventListener('drop', e=>{
   reader.readAsText(f, 'utf-8');
 });
 
-// ===== 棚卸CSV取込み(ciel-systemハブと同じ解析ロジック・新規車台番号のみ登録) =====
-function parseLine(line){
-  const res=[];let cur='';let inQ=false;
-  for(const c of line){
-    if(c==='"'){inQ=!inQ;}
-    else if((c===','||c==='\t')&&!inQ){res.push(cur);cur='';}
-    else{cur+=c;}
-  }
-  res.push(cur);return res;
-}
+// ===== 日付の整形(車検期限の解釈に使用) =====
 function fmtDate(s){
   if(!s)return '';
   let m=s.match(/令和\s*(\d+)\s*[\/．年]\s*(\d+)\s*[\/．月]\s*(\d+)/);
@@ -1772,215 +1564,6 @@ function fmtDate(s){
   if(m)return`${m[1]}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`;
   return s;
 }
-function toFullWidth(s){
-  if(!s)return s;
-  const kanaMap={
-    'ｦ':'ヲ','ｧ':'ァ','ｨ':'ィ','ｩ':'ゥ','ｪ':'ェ','ｫ':'ォ','ｬ':'ャ','ｭ':'ュ','ｮ':'ョ','ｯ':'ッ','ｰ':'ー',
-    'ｱ':'ア','ｲ':'イ','ｳ':'ウ','ｴ':'エ','ｵ':'オ','ｶ':'カ','ｷ':'キ','ｸ':'ク','ｹ':'ケ','ｺ':'コ',
-    'ｻ':'サ','ｼ':'シ','ｽ':'ス','ｾ':'セ','ｿ':'ソ','ﾀ':'タ','ﾁ':'チ','ﾂ':'ツ','ﾃ':'テ','ﾄ':'ト',
-    'ﾅ':'ナ','ﾆ':'ニ','ﾇ':'ヌ','ﾈ':'ネ','ﾉ':'ノ','ﾊ':'ハ','ﾋ':'ヒ','ﾌ':'フ','ﾍ':'ヘ','ﾎ':'ホ',
-    'ﾏ':'マ','ﾐ':'ミ','ﾑ':'ム','ﾒ':'メ','ﾓ':'モ','ﾔ':'ヤ','ﾕ':'ユ','ﾖ':'ヨ',
-    'ﾗ':'ラ','ﾘ':'リ','ﾙ':'ル','ﾚ':'レ','ﾛ':'ロ','ﾜ':'ワ','ﾝ':'ン','ﾞ':'゛','ﾟ':'゜'
-  };
-  const dk={'カ':'ガ','キ':'ギ','ク':'グ','ケ':'ゲ','コ':'ゴ','サ':'ザ','シ':'ジ','ス':'ズ','セ':'ゼ','ソ':'ゾ',
-    'タ':'ダ','チ':'ヂ','ツ':'ヅ','テ':'デ','ト':'ド','ハ':'バ','ヒ':'ビ','フ':'ブ','ヘ':'ベ','ホ':'ボ','ウ':'ヴ'};
-  const hdk={'ハ':'パ','ヒ':'ピ','フ':'プ','ヘ':'ペ','ホ':'ポ'};
-  const DAKUTEN  =['ﾞ','゛','゙','゛'];
-  const HANDAKUTEN=['ﾟ','゜','゚','゜'];
-  const chars=[...s].map(c=>kanaMap[c]||c);
-  let result='';
-  for(let i=0;i<chars.length;i++){
-    const c=chars[i];
-    if(DAKUTEN.includes(c)&&result.length>0){
-      const prev=result[result.length-1];
-      if(dk[prev]){result=result.slice(0,-1)+dk[prev];continue;}
-    }
-    if(HANDAKUTEN.includes(c)&&result.length>0){
-      const prev=result[result.length-1];
-      if(hdk[prev]){result=result.slice(0,-1)+hdk[prev];continue;}
-    }
-    result+=c;
-  }
-  return result.normalize('NFKC');
-}
-function decodeAuto(buf){
-  let txt = new TextDecoder('utf-8').decode(buf);
-  if(txt.charCodeAt(0) === 0xFEFF) txt = txt.slice(1);
-  if(txt.includes('�')) txt = new TextDecoder('shift-jis').decode(buf);
-  return txt;
-}
-function parseCSV2D(text){
-  const lines = text.replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n').filter(l=>l.length);
-  return lines.map(parseLine);
-}
-async function handleTanaCsvFile(file, statusEl){
-  statusEl.textContent = '読込中…'; statusEl.className='uploadStatus';
-  try{
-    const buf = await file.arrayBuffer();
-    const text = decodeAuto(buf);
-    const rowsArr = parseCSV2D(text);
-    const hIdx = rowsArr.findIndex(r => r.includes('車台番号') && r.includes('車名'));
-    if(hIdx === -1) throw new Error('棚卸CSVのヘッダー行(車台番号・車名を含む行)が見つかりません');
-    const header = rowsArr[hIdx];
-    const fi = (...names) => { for(const n of names){ const i = header.indexOf(n); if(i>=0) return i; } return -1; };
-    const idx = {
-      date: fi('仕入日'), name: fi('車名'), sup: fi('仕入先名'),
-      color: fi('色'), vin: fi('車台番号'), year: fi('年式'),
-      shaken: fi('車検期限'), price: fi('仕入金額'), total: fi('合計'),
-      priceExTax: fi('税抜仕入金額'),
-    };
-    const g = (row, i) => (i>=0 && i<row.length) ? (row[i]||'').replace(/^"|"$/g,'').trim() : '';
-
-    const [tanaSnap, stockSnap2, archiveSnap2] = await Promise.all([
-      get(ref(db, 'adsData/tanaoroshi')),
-      get(ref(db, 'stock')),
-      get(ref(db, 'stockArchive')),
-    ]);
-    const tanaVins = new Set(Object.keys(tanaSnap.val() || {}));
-    const stockVins = new Set();
-    Object.values(stockSnap2.val() || {}).forEach(v => { if(v.vin) stockVins.add(normVin(v.vin)); });
-    Object.values(archiveSnap2.val() || {}).forEach(v => { if(v.vin) stockVins.add(normVin(v.vin)); });
-
-    // 車両代金(税抜仕入金額)の比較。既存の棚卸/在庫スキップ判定とは独立して、行がある限り毎回チェックする。
-    const costDiffs = [];   // 非AA車両: プライシングの車両代金(手動入力)と異なる場合、確認して反映
-    const aaMismatches = []; // AA仕入車両: 精算書の車両代金と異なる場合、表示のみ(書き込みなし)
-    if(idx.priceExTax >= 0){
-      for(const row of rowsArr.slice(hIdx+1)){
-        const first0 = g(row, 0);
-        if(!first0 || !/^(平成|令和|昭和|\d{4})/.test(first0)) continue;
-        const vin0 = normVin(g(row, idx.vin));
-        if(!vin0) continue;
-        const priceExTaxRaw = g(row, idx.priceExTax);
-        if(priceExTaxRaw === '') continue;
-        const priceExTax = Number(priceExTaxRaw) || 0;
-        const carName0 = g(row, idx.name);
-
-        const entries = Object.values(juHistory[vin0] || {}).filter(e=>e && typeof e==='object');
-        const rakusatsuEntries = entries
-          .filter(e=>e.category==='rakusatsu' && e.status!=='cancel')
-          .sort((a,b)=>(a.date||'').localeCompare(b.date||''));
-        const lastBuy = rakusatsuEntries.length ? rakusatsuEntries[rakusatsuEntries.length-1] : null;
-
-        if(lastBuy){
-          const juVal = Number(lastBuy.sharyDai||0);
-          if(juVal !== priceExTax){
-            aaMismatches.push({ vin: vin0, name: carName0, csvVal: priceExTax, juVal });
-          }
-        } else {
-          const pd = pricingData[vin0] || {};
-          const curVal = pd.manualCost!=null ? Number(pd.manualCost) : null;
-          if(curVal !== priceExTax){
-            costDiffs.push({ vin: vin0, name: carName0, oldVal: curVal, newVal: priceExTax });
-          }
-        }
-      }
-    }
-
-    // 登録済み車両(stockのみ)の情報差分。新規登録より前の状態(stock・tanaoroshiの読込み結果)と比較する
-    const infoDiffs = collectStockInfoDiffs(rowsArr, hIdx, idx, g, stockSnap2.val(), tanaSnap.val());
-
-    const newTanaoroshi = {};
-    const newStock = {};
-    let addedBoth = 0, addedTanaOnly = 0, addedStockOnly = 0, skipped = 0;
-    for(const row of rowsArr.slice(hIdx+1)){
-      const first = g(row, 0);
-      if(!first || !/^(平成|令和|昭和|\d{4})/.test(first)) continue;
-      const vin = normVin(g(row, idx.vin));
-      if(!vin){ continue; }
-      const inTana = tanaVins.has(vin);
-      const inStock = stockVins.has(vin);
-      if(inTana && inStock){ skipped++; continue; }
-
-      if(!inTana){
-        newTanaoroshi[vin] = {
-          car_name: g(row, idx.name), color: g(row, idx.color),
-          shaken: g(row, idx.shaken), shiire_date: g(row, idx.date),
-        };
-        tanaVins.add(vin);
-      }
-      if(!inStock){
-        const sid = 'i' + Date.now() + Math.random().toString(36).slice(2,6);
-        newStock[sid] = {
-          id: sid, date: fmtDate(g(row, idx.date)),
-          name: toFullWidth(g(row, idx.name)), sup: g(row, idx.sup),
-          color: g(row, idx.color), vin, year: fmtDate(g(row, idx.year)),
-          shaken: fmtDate(g(row, idx.shaken)),
-          price: g(row, idx.price), total: g(row, idx.total),
-          regNo: '', status1: 'undelivered', status2: 'none',
-          cleaned: false, photographed: false, maintained: false, needsParts: false,
-          memo: '', isLoaner: false, addedAt: Date.now(),
-        };
-        stockVins.add(vin);
-      }
-      if(!inTana && !inStock) addedBoth++;
-      else if(!inTana) addedTanaOnly++;
-      else addedStockOnly++;
-    }
-    const totalAdded = addedBoth + addedTanaOnly + addedStockOnly;
-    let statusMsg;
-    if(!totalAdded){
-      statusMsg = `新規車両はありませんでした(既存: ${skipped}台)`;
-    } else {
-      await Promise.all([
-        update(ref(db, 'adsData/tanaoroshi'), newTanaoroshi),
-        update(ref(db, 'stock'), newStock),
-      ]);
-      const newsId = 'n' + Date.now() + Math.random().toString(36).slice(2,6);
-      await set(ref(db, `newsLog/${newsId}`), {ts: Date.now(), vin: '', message: `プライシングツールから新規車両を${totalAdded}台登録しました`});
-      statusMsg = `● 新規登録: ${addedBoth}台(棚卸/在庫 両方)`;
-      if(addedTanaOnly) statusMsg += ` / 棚卸のみ追加: ${addedTanaOnly}台`;
-      if(addedStockOnly) statusMsg += ` / 在庫のみ追加: ${addedStockOnly}台`;
-      statusMsg += ` / スキップ(両方に既存): ${skipped}台`;
-      await loadAll();
-    }
-    if(costDiffs.length) statusMsg += ` / 車両代金の差分(非AA仕入): ${costDiffs.length}台(要確認)`;
-    if(aaMismatches.length) statusMsg += ` / AA仕入車両の車両代金ずれ: ${aaMismatches.length}台(要確認)`;
-    if(infoDiffs.length) statusMsg += ` / 登録済み車両の情報差分: ${new Set(infoDiffs.map(d=>d.id)).size}台(要確認)`;
-    statusEl.textContent = statusMsg;
-    statusEl.className = 'uploadStatus ok';
-
-    // 確認画面は車両代金の差分 → 登録済み車両の情報更新 → AA仕入のずれ通知 の順に、1つずつ表示する
-    const finishAa = ()=>{ if(aaMismatches.length) showAaMismatchAlert(aaMismatches); };
-    const finish = ()=>{
-      if(infoDiffs.length){
-        showStockInfoDiffConfirm(infoDiffs, statusEl, (updatedCount, skippedCount)=>{
-          if(updatedCount) statusEl.textContent += ` (登録済み車両${updatedCount}台の情報を更新しました)`;
-          if(skippedCount) statusEl.textContent += ` (${skippedCount}台は在庫から見つからず更新しませんでした)`;
-          finishAa();
-        });
-      } else {
-        finishAa();
-      }
-    };
-    if(costDiffs.length){
-      showTanaCostDiffConfirm(costDiffs, statusEl, (appliedCount)=>{
-        if(appliedCount) statusEl.textContent += ` (${appliedCount}台反映しました)`;
-        finish();
-      });
-    } else {
-      finish();
-    }
-  }catch(err){
-    console.error('handleTanaCsvFile error:', err);
-    statusEl.textContent = '● エラー: ' + err.message;
-    statusEl.className = 'uploadStatus err';
-  }
-}
-const tanaCsvDropZone = document.getElementById('tanaCsvDropZone');
-const tanaCsvFileInput = document.getElementById('tanaCsvFileInput');
-const tanaCsvUploadStatus = document.getElementById('tanaCsvUploadStatus');
-tanaCsvDropZone.addEventListener('click', ()=> tanaCsvFileInput.click());
-tanaCsvFileInput.addEventListener('change', ()=>{
-  if(tanaCsvFileInput.files[0]) handleTanaCsvFile(tanaCsvFileInput.files[0], tanaCsvUploadStatus);
-  tanaCsvFileInput.value = '';
-});
-['dragenter','dragover'].forEach(evt=>tanaCsvDropZone.addEventListener(evt, e=>{ e.preventDefault(); tanaCsvDropZone.classList.add('dragover'); }));
-['dragleave','drop'].forEach(evt=>tanaCsvDropZone.addEventListener(evt, e=>{ e.preventDefault(); tanaCsvDropZone.classList.remove('dragover'); }));
-tanaCsvDropZone.addEventListener('drop', e=>{
-  const file = e.dataTransfer.files && e.dataTransfer.files[0];
-  if(file) handleTanaCsvFile(file, tanaCsvUploadStatus);
-});
-
 // ===== 起動 =====
 onAuthStateChanged(auth, async user=>{
   if(!user){
