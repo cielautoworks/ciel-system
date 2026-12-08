@@ -19,16 +19,18 @@
   --text:#232320; --text-sub:#6b6b65; --text-muted:#9a9a92;
   --danger-text:#a32d2d; --ok-bg:#e9f4ea; --ok-text:#2c6b34; --warn-text:#8a5a0a;
   --header-bg:linear-gradient(90deg,var(--sky),#3d8fae); --header-text:#fff;
-  --c1:#2f6fdb; --c2:#e08a1e; --c3:#7b8494; --c4:#1f9d6b;
-  --cur:#2f6fdb; --prev:#b9c4d6; --prev2:#dde3ee; --neg:#d64545; --pos:#1f9d6b;
+  --g-retail:#008300; --g-aa:#2a78d6; --g-gyo:#eb6834; --g-scrap:#9a9a92;
+  --s-ju:#2a78d6; --s-uss:#e87ba4; --s-taa:#eda100; --s-other:#1baf7a;
+  --neg:#d64545; --pos:#1f9d6b;
 }
 html[data-theme="dark"]{
   --bg:#0e0f13; --card:#181a20; --border:#2e313a;
   --text:#f0f0f0; --text-sub:#a9adb8; --text-muted:#6e7280;
   --danger-text:#ff45d0; --ok-bg:#0f1f14; --ok-text:#33ff6e; --warn-text:#e8ff4d;
   --header-bg:#12141a; --header-text:#f0f0f0;
-  --c1:#5b92f0; --c2:#f0a447; --c3:#9aa3b2; --c4:#3ec08c;
-  --cur:#5b92f0; --prev:#6a778c; --prev2:#3b4452; --neg:#ff7a7a; --pos:#3ec08c;
+  --g-retail:#008300; --g-aa:#3987e5; --g-gyo:#d95926; --g-scrap:#6e7280;
+  --s-ju:#3987e5; --s-uss:#d55181; --s-taa:#c98500; --s-other:#199e70;
+  --neg:#ff7a7a; --pos:#3ec08c;
 }
 *{box-sizing:border-box;}
 body{margin:0;font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;background:var(--bg);color:var(--text);line-height:1.6;}
@@ -84,18 +86,55 @@ tr.tot td{font-weight:700;border-top:2px solid var(--border);}
 svg text{fill:var(--text-sub);font-size:11px;}
 svg .val{fill:var(--text);font-weight:700;}
 .hb{display:grid;grid-template-columns:130px 1fr 150px;gap:8px;align-items:center;margin:4px 0;font-size:13px;}
-.hb .tr{height:20px;position:relative;}
-.hb .b1,.hb .b2{height:9px;border-radius:3px;position:absolute;left:0;}
-.hb .b1{top:0;background:var(--cur);}
-.hb .b2{top:10px;background:var(--prev);}
+.hb .tr{height:21px;display:flex;flex-direction:column;justify-content:center;gap:2px;}
+.hb .bar{display:flex;gap:1px;height:9px;}
+.hb .bar i{display:block;height:100%;border-radius:2px;}
+.hb .bar.old{opacity:.45;}
 .hb .n{text-align:right;white-space:nowrap;}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;}
+.cols .hb{grid-template-columns:80px 1fr 110px;font-size:12px;}
 .note{font-size:13px;color:var(--text-sub);}
+td.l,th.l{text-align:left;}
+td.grade{max-width:280px;overflow:hidden;text-overflow:ellipsis;}
+tr.own td{background:rgba(217,122,154,0.18);}
+td.warn{color:var(--warn-text);font-weight:700;}
+td.bad{color:var(--danger-text);font-weight:700;}
+td a{color:var(--sky);}
+.mini{display:inline-flex;gap:1px;width:140px;height:9px;vertical-align:middle;}
+.mini i{display:block;height:100%;border-radius:2px;}
 .note li{margin:3px 0;}
-@media (max-width:640px){
-  header,.wrap{padding-left:16px;padding-right:16px;}
-  .hb{grid-template-columns:90px 1fr 120px;}
+.filterToggle{display:none;}
+@media (pointer:coarse){ select,input[type=text]{font-size:16px;} .pill{padding:5px 12px;} }
+/* ===== 狭い画面(スマホ) ===== */
+@media (max-width:760px){
+  header{padding:12px 14px;}
+  header p{display:none;}
+  .headerBtn{padding:5px 12px;}
+  .wrap{padding:12px 10px 40px;}
+  .tabs button{flex:1;padding:10px 4px;}
+  h2{font-size:15px;margin:20px 0 8px;}
+  .panel{padding:10px;}
+  .cards{grid-template-columns:1fr 1fr;gap:8px;}
+  .card{padding:8px 10px;}
+  .card .v{font-size:20px;}
+  .filterToggle{display:block;width:100%;margin-top:8px;padding:9px;}
+  .filterBox:not(.open){display:none;}
+  .frow>label.t{width:100%;margin-bottom:-4px;}
   .cols{grid-template-columns:1fr;}
+  .hb,.cols .hb{grid-template-columns:76px 1fr 96px;gap:6px;font-size:11.5px;}
+  .seg button{padding:7px 14px;}
+  /* 表は1行を1枚のカードにする(見出しは各項目の上に出す) */
+  table,tbody{display:block;min-width:0;width:100%;}
+  tr{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 8px;padding:8px 6px;border-bottom:1px solid var(--border);}
+  tr:first-child{display:none;}
+  tr.tot{border-top:2px solid var(--border);}
+  tr.own{background:rgba(217,122,154,0.18);}
+  tr.own td{background:none;}
+  td,tr.tot td{border:0;padding:0;text-align:left;white-space:normal;min-width:0;}
+  td:first-child,td.wide{grid-column:1 / -1;font-weight:700;}
+  td[data-label]:not(:first-child):not(.wide)::before{content:attr(data-label);display:block;font-size:10.5px;font-weight:400;color:var(--text-sub);}
+  td.grade{max-width:none;}
+  td .mini,td.wide .mini{width:100% !important;}
 }
 
 .settingsOverlay{position:fixed;inset:0;background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;z-index:100;}
@@ -110,8 +149,8 @@ svg .val{fill:var(--text);font-weight:700;}
 <header>
 <div class="header-row">
   <div>
-    <h1>分析 <span style="font-size:12px;font-weight:400;opacity:.75;">v1.00</span></h1>
-    <p>CSVを読み込んで集計します。　※データはこのパソコンのブラウザ内にだけ保存されます(ネットには送りません)</p>
+    <h1>分析 <span style="font-size:12px;font-weight:400;opacity:.75;">v1.03</span></h1>
+    <p>CSVを読み込んで集計します。　※売上と在庫はFirebaseで共有されます(カーセンサーは読み込んだ端末内だけ)</p>
   </div>
   <div style="display:flex;gap:8px;flex-shrink:0;">
     <a class="headerBtn" href="./index.html">🏠 一覧へ</a>
@@ -132,12 +171,12 @@ svg .val{fill:var(--text);font-weight:700;}
 
 <details class="uploadPanel" id="uploadPanel">
   <summary>📂 CSVを読み込んで最新の情報に更新</summary>
-  <p class="sub" style="margin:10px 0 0;">「車両売上一覧」と「車両棚卸一覧」のCSVを、このページのどこにでもドラッグ&amp;ドロップできます(複数まとめて可)。売上一覧は、CSVの「売上日付範囲」の分だけを置き換えます(それ以外の期間は残ります)。棚卸一覧は、まるごと置き換えます。最初の1回は、前年・前々年の売上一覧も読み込んでください。ここで読み込んでも在庫の登録はしません(登録はハブで行います)。</p>
+  <p class="sub" style="margin:10px 0 0;">「車両売上一覧」「車両棚卸一覧」と、カーセンサーの「vehicle_history.csv」を、このページのどこにでもドラッグ&amp;ドロップできます(複数まとめて可)。売上一覧は、CSVの「売上日付範囲」の分だけを置き換えます(それ以外の期間は残ります)。棚卸一覧は、まるごと置き換えます。最初の1回は、前年・前々年の売上一覧も読み込んでください。vehicle_history.csv は document\carsensor\output にあり、まるごと置き換えます。ここで読み込んでも在庫の登録はしません(登録はハブで行います)。売上と在庫は、読み込むと自動で保存され、他の端末でも表示されます。</p>
   <div class="dropZone" id="dropZone">📥 CSVをドラッグ&amp;ドロップ、またはクリックして選択</div>
   <input type="file" id="fileInput" accept=".csv" multiple hidden>
 </details>
 <div class="uploadStatus" id="uploadStatus"></div>
-<div class="dataInfo"><span id="dataInfo"></span><button class="btn" id="clearBtn" hidden>保存データを消去</button></div>
+<div class="dataInfo"><span id="dataInfo"></span><button class="btn" id="clearBtn" hidden>この端末のデータを消去</button></div>
 
 <nav class="tabs" id="tabs"></nav>
 
@@ -146,7 +185,8 @@ svg .val{fill:var(--text);font-weight:700;}
   <div class="panel empty" id="salesEmpty">車両売上一覧のCSVを読み込むと、ここに表示されます。</div>
   <div id="salesBody">
     <div class="sub" id="src"></div>
-    <div class="panel" id="fbox" style="margin-top:8px;"></div>
+    <button class="btn filterToggle" data-target="fbox">絞り込み ▾</button>
+    <div class="panel filterBox" id="fbox" style="margin-top:8px;"></div>
     <div class="cards" id="cards"></div>
     <h2>月別の台数と昨対</h2>
     <div class="seg" id="seg"></div>
@@ -171,8 +211,40 @@ svg .val{fill:var(--text);font-weight:700;}
     <li><b>区分</b>:請求先で分けています。「JU・USS等」=新潟県中古自動車販売商工組合(JU)とUSS。「業販」=そのほかの業者向け。「解体処分」=エコリサイクル・部品取車廃棄。「小売」=上記以外。<b>販路</b>の「直販/業販」は、整備販売ソフトの販売区分です。</li>
     <li>車両売上一覧には原価が入っていないため、粗利は出していません。価格帯は、お客様の支払総額(千円)です。</li>
     <li>絞り込み(区分・販路・車名・価格帯・年式・走行距離・新中古・月)は、売上の表とグラフに反映されます。在庫には車名の絞り込みだけ反映します。走行距離は、入力のない車を「不明」としています。</li>
-    <li>お客様の名前・住所・連絡先は保存しません(区分けに使うだけです)。</li>
+    <li>お客様の名前・住所・連絡先、車台番号、登録番号は保存しません(名前は区分けに使うだけです)。</li>
   </ul></div>
+</section>
+
+<!-- ===== タブ: カーセンサー市場 ===== -->
+<section id="tab-market" hidden>
+  <div class="panel empty" id="marketEmpty">カーセンサーの vehicle_history.csv を読み込むと、ここに表示されます。</div>
+  <div id="marketBody">
+    <div class="sub" id="mkSrc"></div>
+    <button class="btn filterToggle" data-target="mkFilter">絞り込み ▾</button>
+    <div class="panel filterBox" id="mkFilter" style="margin-top:8px;"></div>
+    <h2>市場全体</h2>
+    <div class="cards" id="mkCards" style="margin-top:0;"></div>
+    <h2>自社(シエル)</h2>
+    <div class="cards" id="mkOwnCards" style="margin-top:0;"></div>
+    <h2>週ごとの新着と成約</h2>
+    <div class="panel"><div class="legend" id="mkWeekLg"></div><div id="mkWeek"></div></div>
+    <h2>価格帯別の成約と掲載中</h2>
+    <div class="panel" id="mkBand"></div>
+    <h2>車種別ランキング(成約の多い順・上位30)</h2>
+    <div class="panel"><table id="mkCar"></table></div>
+    <h2>自社の掲載中の車と相場</h2>
+    <div class="panel"><table id="mkOwn"></table></div>
+    <h2>店舗別の回転率(掲載5台以上・上位20と自社)</h2>
+    <div class="panel"><table id="mkShop"></table></div>
+    <h2>見方と注意</h2>
+    <div class="panel note"><ul>
+      <li><b>成約</b>:カーセンサーから掲載が消えた車です。実際に売れたとは限りません(掲載の取り下げも含みます)。</li>
+      <li><b>回転率</b>:期間中の成約 ÷ 期間中に一度でも掲載されていた台数です。</li>
+      <li><b>掲載日数</b>:取得を始めた日より前から載っていた車は、実際より短く出ます。取得できなかった日は数えていないため、日付が実際とずれることがあります。</li>
+      <li><b>相場</b>:他店で掲載中の、同じ車種・年式±2年の車の現在価格の中央値です(3台未満は表示しません)。グレードや走行距離の違いは考慮していません。</li>
+      <li>価格は支払総額(万円)です。価格帯は、掲載を始めた時の価格で分けています。</li>
+    </ul></div>
+  </div>
 </section>
 
 </div>
@@ -210,6 +282,112 @@ try{
 function saveData(){
   try{ localStorage.setItem(STORE_KEY, JSON.stringify(DATA)); return true; }
   catch(e){ return false; }
+}
+
+/* ========== Firebaseで共有(売上と在庫だけ) ==========
+   書き込み・読み取りは analysisData の下だけ。
+     analysisData/meta = {updatedAt, salesCount, stockDate}   開いた時はここだけ読む
+     analysisData/body = {sales, stock} を gzip+base64 にした文字列   meta が変わった時だけ読む
+   カーセンサーのデータは共有しない。 */
+const BODY_LIMIT = 500 * 1024;
+const firebaseConfig = {
+  apiKey: "AIzaSyAFJKdWkTa9WvX9W3ZA95P0BoDDugQUkuM",
+  authDomain: "ciel-autoworks.firebaseapp.com",
+  databaseURL: "https://ciel-autoworks-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "ciel-autoworks",
+  storageBucket: "ciel-autoworks.firebasestorage.app",
+  messagingSenderId: "266528519369",
+  appId: "1:266528519369:web:d32686387aa9b0362cc918"
+};
+let cloudStore = null;
+
+async function connectCloud(){
+  const base = 'https://www.gstatic.com/firebasejs/10.12.0/';
+  const [{initializeApp}, D, A] = await Promise.all([
+    import(base + 'firebase-app.js'), import(base + 'firebase-database.js'), import(base + 'firebase-auth.js')]);
+  const app = initializeApp(firebaseConfig);
+  const db = D.getDatabase(app);
+  await A.signInAnonymously(A.getAuth(app));
+  return {
+    read: async path => (await D.get(D.ref(db, 'analysisData/' + path))).val(),
+    write: value => D.update(D.ref(db, 'analysisData'), value),
+  };
+}
+const withTimeout = p => Promise.race([p, new Promise((_,reject) => setTimeout(() => reject(new Error('通信がタイムアウトしました')), 20000))]);
+async function getCloud(){
+  if(!cloudStore) cloudStore = await withTimeout(connectCloud());
+  return cloudStore;
+}
+
+async function pack(obj){
+  const stream = new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream('gzip'));
+  const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+  let s = '';
+  for(let i=0; i<bytes.length; i+=0x8000) s += String.fromCharCode(...bytes.subarray(i, i+0x8000));
+  return btoa(s);
+}
+async function unpack(text){
+  const bytes = Uint8Array.from(atob(text), c => c.charCodeAt(0));
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return JSON.parse(await new Response(stream).text());
+}
+/* 受け取った値は、数値と文字列にそろえてから使う(画面にそのまま埋め込むため) */
+function cleanBody(o){
+  const n = v => Number(v) || 0;
+  const sales = (Array.isArray(o && o.sales) ? o.sales : []).map(r =>
+    [n(r[0]), n(r[1]), n(r[2]), [0,1,2,3].includes(r[3]) ? r[3] : 3, r[4] ? 1 : 0, String(r[5]), n(r[6]), n(r[7]), n(r[8]), r[9] ? 1 : 0]);
+  const st = o && o.stock;
+  const stock = st && Array.isArray(st.rows) && Array.isArray(st.date)
+    ? {date:[n(st.date[0]), n(st.date[1]), n(st.date[2])], rows:st.rows.map(r => [n(r[0]), String(r[1]), String(r[2]), n(r[3]), n(r[4])])}
+    : null;
+  return {sales, stock};
+}
+
+let cloudNote = '';
+function setCloudNote(text){ cloudNote = text; renderDataInfo(); }
+
+/* 同期と取込が重ならないように、順番に実行する */
+let cloudQueue = Promise.resolve();
+const inQueue = fn => { const p = cloudQueue.then(fn); cloudQueue = p.catch(() => {}); return p; };
+
+/* 共有データが端末より新しければ読み込む。戻り値は共有側の meta */
+async function pullCloud(){
+  const cloud = await getCloud();
+  const meta = await withTimeout(cloud.read('meta'));
+  if(meta && meta.updatedAt !== DATA.cloudAt){
+    const body = cleanBody(await unpack(await withTimeout(cloud.read('body'))));
+    const lost = DATA.dirty;
+    DATA = {sales:body.sales, stock:body.stock, updatedAt:meta.updatedAt, cloudAt:meta.updatedAt, dirty:false};
+    saveData(); resetState(); renderAll();
+    if(lost) showStatus('共有できていなかった取込がありましたが、別の端末の新しいデータに置き換えました。必要ならCSVをもう一度読み込んでください。', true);
+  }
+  return meta;
+}
+async function pushCloud(){
+  if(!DATA.sales.length && !DATA.stock) return;
+  const cloud = await getCloud();
+  const body = await pack({sales:DATA.sales, stock:DATA.stock});
+  if(body.length > BODY_LIMIT) throw new Error('データが500KBを超えたため共有していません。管理担当に相談してください');
+  const d = DATA.stock && DATA.stock.date;
+  const meta = {updatedAt:Date.now(), salesCount:DATA.sales.length,
+    stockDate:d ? `${d[0]}-${String(d[1]).padStart(2,'0')}-${String(d[2]).padStart(2,'0')}` : null};
+  await withTimeout(cloud.write({meta, body}));
+  DATA.cloudAt = meta.updatedAt;
+  DATA.dirty = false;
+  saveData();
+}
+/* 開いた時の同期。未共有の取込があるか、共有側が空なら、この端末の内容を保存する */
+function syncOnOpen(){
+  return inQueue(async () => {
+    setCloudNote('共有データを確認中…');
+    try{
+      const meta = await pullCloud();
+      if(!meta || DATA.dirty) await pushCloud();
+      setCloudNote(DATA.cloudAt ? '共有済み' : '');
+    }catch(e){
+      setCloudNote('共有データに接続できません(この端末の内容を表示中)');
+    }
+  });
 }
 
 /* ========== CSV読み込み ========== */
@@ -262,13 +440,16 @@ function groupOf(billTo, kubun){
 /* CSV1ファイルを解析して {type:'sales'|'stock', ...} を返す */
 function readCsvFile(name, buf){
   const rows = parseCsv(decodeCsv(buf));
+  if(['url','car_key','shop_name','first_seen','last_seen','status'].every(k => (rows[0] || []).includes(k))){
+    return {type:'market', name, data:buildMarket(rows)};
+  }
   let head = -1, type = null;
   for(let i=0; i<Math.min(rows.length, 40); i++){
     const r = rows[i];
     if(['売上計上日付','車名','請求先名','販売区分名','支払総額'].every(k => r.includes(k))){ head = i; type = 'sales'; break; }
     if(['仕入日','車名','仕入先名','合計'].every(k => r.includes(k))){ head = i; type = 'stock'; break; }
   }
-  if(!type) throw new Error('車両売上一覧・車両棚卸一覧のどちらでもありません');
+  if(!type) throw new Error('車両売上一覧・車両棚卸一覧・vehicle_history のどれでもありません');
   const idx = {}; rows[head].forEach((h,i) => { idx[h] = i; });
   const get = (r,k) => idx[k] == null ? '' : (r[idx[k]] || '');
   const preamble = label => { const r = rows.slice(0, head).find(r => r[0] === label); return r ? r[1] : ''; };
@@ -310,8 +491,17 @@ function readCsvFile(name, buf){
   return {type, name, rows:out, date};
 }
 
-async function importFiles(files){
+function showStatus(text, isError){
+  const st = $('uploadStatus');
+  st.textContent = text;
+  st.className = 'uploadStatus' + (isError ? ' err' : '');
+}
+function importFiles(files){ return inQueue(() => importNow(files)); }
+async function importNow(files){
   const parsed = [], messages = [], errors = [];
+  $('uploadStatus').className = 'uploadStatus';
+  $('uploadStatus').textContent = '読み込み中…';
+  await new Promise(r => setTimeout(r, 30));
   for(const f of files){
     try{ parsed.push(readCsvFile(f.name, await f.arrayBuffer())); }
     catch(e){ errors.push(`${f.name}: ${e.message}`); }
@@ -320,8 +510,25 @@ async function importFiles(files){
   parsed.sort((a,b) => a.type === 'sales' && b.type === 'sales' ? (a.last - b.last) || (a.rows.length - b.rows.length)
     : a.type === 'stock' && b.type === 'stock' ? dkey(a.date) - dkey(b.date) : 0);
 
-  let changed = false;
+  let cloudOk = true;
+  if(parsed.some(p => p.type !== 'market')){
+    try{ await pullCloud(); }
+    catch(e){ cloudOk = false; }
+  }
+  let changed = false, smallChanged = false;
   for(const p of parsed){
+    if(p.type === 'market'){
+      if(MARKET && (p.data.asOf < MARKET.asOf || p.data.rows.length < MARKET.rows.length) &&
+         !confirm(`${p.name}\n保存中のデータ(${dayStr(MARKET.asOf)}まで・${fmt(MARKET.rows.length)}台)より古いか少ないCSVです。置き換えますか?`)){
+        messages.push(`${p.name}: 取り込みを中止しました`); continue;
+      }
+      MARKET = p.data;
+      messages.push(`✅ ${p.name}: カーセンサー ${fmt(p.data.rows.length)}台(${dayStr(p.data.asOf)}まで)`);
+      try{ await idb('readwrite', s => s.put(MARKET, 'market')); }
+      catch(e){ errors.push('カーセンサーのデータをブラウザに保存できませんでした。画面を閉じると消えます。'); }
+      changed = true;
+      continue;
+    }
     if(p.type === 'sales'){
       const inRange = r => dkey(r) >= p.from && dkey(r) <= p.to;
       const old = DATA.sales.filter(inRange).length;
@@ -337,17 +544,25 @@ async function importFiles(files){
       DATA.stock = {date:p.date, rows:p.rows};
       messages.push(`✅ ${p.name}: 在庫 ${p.rows.length}台(${dstr(p.date)}の棚卸)`);
     }
-    changed = true;
+    changed = smallChanged = true;
   }
-  if(changed){
+  if(smallChanged){
     DATA.updatedAt = Date.now();
+    DATA.dirty = true;
     if(!saveData()) errors.push('ブラウザに保存できませんでした。画面を閉じると読み込んだ内容は消えます。');
     resetState();
-    renderAll();
+    try{
+      if(!cloudOk) throw new Error('共有データに接続できません');
+      await pushCloud();
+      messages.push('☁ 売上と在庫を共有保存しました(他の端末でも表示されます)');
+      cloudNote = '共有済み';
+    }catch(e){
+      errors.push(`共有保存できませんでした(${e.message})。この端末には保存しています。通信を確認してから開き直すと保存し直します。`);
+      cloudNote = '未共有';
+    }
   }
-  const st = $('uploadStatus');
-  st.textContent = messages.concat(errors).join('\n');
-  st.className = 'uploadStatus' + (errors.length ? ' err' : '');
+  if(changed) renderAll();
+  showStatus(messages.concat(errors).join('\n'), errors.length > 0);
 }
 
 /* ドラッグ&ドロップ(ページ全体で受け付ける) */
@@ -364,9 +579,11 @@ window.addEventListener('drop', e => {
 $('dropZone').onclick = () => $('fileInput').click();
 $('fileInput').onchange = e => { importFiles([...e.target.files]); e.target.value = ''; };
 $('clearBtn').onclick = () => {
-  if(!confirm('このブラウザに保存した分析データを消去します。よろしいですか?\n(元のCSVは消えません)')) return;
+  if(!confirm('この端末に保存した分析データを消去します。よろしいですか?\n(元のCSVと、共有している売上・在庫は消えません。次に開くと共有データを読み込みます)')) return;
   DATA = {sales:[], stock:null, updatedAt:null};
+  MARKET = null;
   try{ localStorage.removeItem(STORE_KEY); }catch(e){}
+  idb('readwrite', s => s.delete('market')).catch(() => {});
   $('uploadStatus').textContent = '';
   resetState(); renderAll();
 };
@@ -377,13 +594,18 @@ function renderDataInfo(){
     parts.push(`売上 ${dstr(DATA.sales[0])}〜${dstr(DATA.sales[DATA.sales.length-1])}(${fmt(DATA.sales.length)}件)`);
   }
   if(DATA.stock) parts.push(`在庫 ${dstr(DATA.stock.date)}の棚卸(${DATA.stock.rows.length}台)`);
+  if(MARKET) parts.push(`カーセンサー ${dayStr(MARKET.asOf)}まで(${fmt(MARKET.rows.length)}台)`);
   if(DATA.updatedAt) parts.push(`最終取込 ${new Date(DATA.updatedAt).toLocaleString('ja-JP')}`);
-  $('dataInfo').textContent = parts.length ? parts.join(' / ') : 'データはまだありません。';
   $('clearBtn').hidden = !parts.length;
+  if(!parts.length) parts.push('データはまだありません。');
+  if(cloudNote) parts.push('☁ ' + cloudNote);
+  $('dataInfo').textContent = parts.join(' / ');
 }
 
 /* ========== タブ: 売上台数 ========== */
-const GN = ['JU・USS等','業販','解体処分','小売'], GC = ['var(--c1)','var(--c2)','var(--c3)','var(--c4)'];
+const GN = ['JU・USS等','業販','解体処分','小売'], GC = ['var(--g-aa)','var(--g-gyo)','var(--g-scrap)','var(--g-retail)'];
+const STACK = [3,0,1,2];  // 積み上げの順: 小売 → JU・USS等 → 業販 → 解体処分
+const byGroup = rows => { const a = [0,0,0,0]; rows.forEach(r => a[r.g]++); return a; };
 const PB = [[0,100,'〜100'],[100,200,'100〜200'],[200,300,'200〜300'],[300,500,'300〜500'],[500,1000,'500〜1,000'],[1000,1e9,'1,000〜']];
 const YB = [[0,2009,'〜2009年'],[2010,2014,'2010〜2014年'],[2015,2019,'2015〜2019年'],[2020,9999,'2020年〜']];
 const KB = [[1,50000,'〜5万km'],[50001,100000,'5〜10万km'],[100001,1e9,'10万km〜'],[0,0,'不明']];
@@ -487,68 +709,47 @@ const legendItem = (name,color) => `<span><span class="dot" style="background:${
 
 function drawChart(y){
   const seg = $('seg'); seg.innerHTML = '';
-  [['m','月別の台数'],['c','累計の台数'],['g',`区分別の内訳(${y}年)`]].forEach(([k,t]) => {
+  [['m','月別の台数'],['c','累計の台数']].forEach(([k,t]) => {
     const b = el('button', {textContent:t, className:mode === k ? 'on' : ''});
     b.onclick = () => { mode = k; drawChart(y); };
     seg.appendChild(b);
   });
   const months = []; for(let i=S.m1; i<=S.m2; i++) months.push(i);
-  const W=1000, H=300, L=44, Rr=10, Tp=24, B=32, pw=W-L-Rr, ph=H-Tp-B, gw=pw/months.length;
-  const axis = mx => {
-    const step = mx > 60 ? Math.ceil(mx/100)*20 : mx > 20 ? 10 : 5;
-    const top = Math.ceil(mx/step)*step || step;
-    const yy = v => Tp + ph*(1 - v/top);
-    let s = `<svg viewBox="0 0 ${W} ${H}" width="100%">`;
-    for(let t=0; t<=top; t+=step) s += `<line x1="${L}" x2="${W-Rr}" y1="${yy(t)}" y2="${yy(t)}" stroke="var(--border)"/><text x="${L-6}" y="${yy(t)+4}" text-anchor="end">${t}</text>`;
-    months.forEach((m,i) => { s += `<text x="${L+gw*i+gw/2}" y="${H-10}" text-anchor="middle">${m}月</text>`; });
-    return {s, yy};
-  };
-  let svg, lg;
-  if(mode !== 'g'){
-    const sers = [[y+'年', byMonth(cur), 'var(--cur)'], [(y-1)+'年', byMonth(pv), 'var(--prev)']];
-    if(years.includes(y-2)) sers.push([(y-2)+'年', byMonth(pv2), 'var(--prev2)']);
-    const cum = a => { let s = 0; return a.map(v => s += v); };
-    const dat = sers.map(([n,a,c]) => [n, mode === 'c' ? cum(a) : a, c]);
-    const {s, yy} = axis(Math.max(0, ...dat.flatMap(d => months.map(m => d[1][m-1]))));
-    svg = s;
-    if(mode === 'm'){
-      const bw = Math.min(22, gw/(dat.length+1));
-      months.forEach((m,i) => {
-        const cx = L+gw*i+gw/2;
-        dat.forEach(([nm,a,c],k) => {
-          const v = a[m-1], x = cx - dat.length*bw/2 + k*bw;
-          svg += `<rect x="${x}" y="${yy(v)}" width="${bw-2}" height="${yy(0)-yy(v)}" fill="${c}" rx="2"><title>${nm} ${m}月:${v}台</title></rect>`;
-          if(k === 0) svg += `<text class="val" x="${x+bw/2}" y="${yy(v)-4}" text-anchor="middle">${v}</text>`;
-        });
-      });
-    }else{
-      dat.forEach(([nm,a,c],k) => {
-        svg += `<polyline points="${months.map((m,i) => `${L+gw*i+gw/2},${yy(a[m-1])}`).join(' ')}" fill="none" stroke="${c}" stroke-width="${k === 0 ? 3 : 2}"/>`;
-        months.forEach((m,i) => {
-          svg += `<circle cx="${L+gw*i+gw/2}" cy="${yy(a[m-1])}" r="3" fill="${c}"><title>${nm} ${m}月まで:${a[m-1]}台</title></circle>`;
-          if(k === 0) svg += `<text class="val" x="${L+gw*i+gw/2}" y="${yy(a[m-1])-8}" text-anchor="middle">${a[m-1]}</text>`;
-        });
-      });
-    }
-    lg = dat.map(([n,,c]) => legendItem(n,c)).join('');
-  }else{
-    const gm = GN.map((_,g) => byMonth(cur.filter(r => r.g === g)));
-    const {s, yy} = axis(Math.max(0, ...months.map(m => gm.reduce((sum,a) => sum + a[m-1], 0))));
-    svg = s;
-    const bw = Math.min(50, gw*0.6);
-    months.forEach((m,i) => {
-      const x = L+gw*i+(gw-bw)/2; let acc = 0;
-      GN.forEach((_,g) => {
-        const v = gm[g][m-1]; if(!v) return;
-        svg += `<rect x="${x}" y="${yy(acc+v)}" width="${bw}" height="${yy(acc)-yy(acc+v)}" fill="${GC[g]}"><title>${m}月 ${GN[g]}:${v}台</title></rect>`;
+  const sers = [];
+  if(years.includes(y-2)) sers.push({year:y-2, rows:pv2, op:.35});
+  sers.push({year:y-1, rows:pv, op:.6}, {year:y, rows:cur, op:1});
+  sers.forEach(s => {
+    s.v = months.map(m => byGroup(s.rows.filter(r => mode === 'c' ? r.m <= m : r.m === m)));
+    s.t = s.v.map(a => a[0]+a[1]+a[2]+a[3]);
+  });
+  const sm = NARROW.matches;
+  const W=sm?380:1000, H=sm?290:320, L=sm?28:44, Rr=sm?4:10, Tp=24, B=48, pw=W-L-Rr, ph=H-Tp-B, gw=pw/months.length;
+  const mx = Math.max(0, ...sers.flatMap(s => s.t));
+  const step = mx > 60 ? Math.ceil(mx/100)*20 : mx > 20 ? 10 : 5;
+  const top = Math.ceil(mx/step)*step || step;
+  const yy = v => Tp + ph*(1 - v/top);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%">`;
+  for(let t=0; t<=top; t+=step) svg += `<line x1="${L}" x2="${W-Rr}" y1="${yy(t)}" y2="${yy(t)}" stroke="var(--border)"/><text x="${L-6}" y="${yy(t)+4}" text-anchor="end">${t}</text>`;
+  const bw = Math.min(30, gw*(sm?0.94:0.84)/sers.length);
+  months.forEach((m,i) => {
+    const cx = L+gw*i+gw/2;
+    svg += `<text x="${cx}" y="${H-8}" text-anchor="middle">${m}月</text>`;
+    sers.forEach((s,k) => {
+      const x = cx - sers.length*bw/2 + k*bw;
+      let acc = 0;
+      STACK.forEach(g => {
+        const v = s.v[i][g]; if(!v) return;
+        const h = yy(acc) - yy(acc+v);
+        svg += `<rect x="${x+1}" y="${yy(acc+v)}" width="${Math.max(2, bw-(sm?1:2))}" height="${Math.max(1, h-1)}" fill="${GC[g]}" fill-opacity="${s.op}"><title>${s.year}年 ${m}月${mode === 'c' ? 'まで' : ''} ${GN[g]}:${v}台(計${s.t[i]}台)</title></rect>`;
         acc += v;
       });
-      svg += `<text class="val" x="${x+bw/2}" y="${yy(acc)-5}" text-anchor="middle">${acc}</text>`;
+      if(gw >= 60) svg += `<text x="${x+bw/2}" y="${H-26}" text-anchor="middle" style="font-size:9px">${String(s.year).slice(2)}</text>`;
+      if(s.year === y && s.t[i]) svg += `<text class="val" x="${x+bw/2}" y="${yy(s.t[i])-4}" text-anchor="middle">${s.t[i]}</text>`;
     });
-    lg = GN.map((n,i) => legendItem(n,GC[i])).join('');
-  }
+  });
   $('chart').innerHTML = svg + '</svg>';
-  $('lg').innerHTML = lg;
+  $('lg').innerHTML = STACK.map(g => legendItem(GN[g], GC[g])).join('') +
+    `<span class="sub">棒は左から ${sers.map(s => s.year+'年').join('・')}(薄い色ほど過去)</span>`;
 }
 
 function drawSales(){
@@ -581,22 +782,27 @@ function drawSales(){
   $('gtbl').innerHTML = gt;
 
   const cnt = rows => { const o = Object.create(null); rows.forEach(r => { o[r.n] = (o[r.n] || 0) + 1; }); return o; };
+  const groupLegend = STACK.map(g => legendItem(GN[g], GC[g])).join('') + `<span class="sub">上の棒=${y}年、下の薄い棒=${y-1}年</span>`;
   const co = cnt(cur), po = cnt(pv);
   const keys = [...new Set([...Object.keys(co), ...Object.keys(po)])]
     .sort((x,z) => (co[z] || 0) - (co[x] || 0) || (po[z] || 0) - (po[x] || 0)).slice(0,15);
   const mxn = Math.max(1, ...keys.map(k => Math.max(co[k] || 0, po[k] || 0)));
-  $('names').innerHTML = `<div class="legend">${legendItem(y+'年','var(--cur)')}${legendItem((y-1)+'年','var(--prev)')}</div>` +
-    (keys.length ? keys.map(k => hbar(esc(k), co[k] || 0, po[k] || 0, mxn)).join('') : '<div class="sub">該当なし</div>');
+  $('names').innerHTML = `<div class="legend">${groupLegend}</div>` +
+    (keys.length ? keys.map(k => hbar(esc(k), byGroup(cur.filter(r => r.n === k)), byGroup(pv.filter(r => r.n === k)), mxn)).join('') : '<div class="sub">該当なし</div>');
 
   const band = (id,B,f) => {
-    const a = B.map((_,i) => cur.filter(r => f(r) === i).length), b = B.map((_,i) => pv.filter(r => f(r) === i).length);
-    const m = Math.max(1, ...a, ...b);
-    $(id).innerHTML = B.map((x,i) => hbar(x[2], a[i], b[i], m)).join('');
+    const a = B.map((_,i) => cur.filter(r => f(r) === i)), b = B.map((_,i) => pv.filter(r => f(r) === i));
+    const m = Math.max(1, ...a.map(x => x.length), ...b.map(x => x.length));
+    $(id).innerHTML = B.map((x,i) => hbar(x[2], byGroup(a[i]), byGroup(b[i]), m)).join('');
   };
   band('bp', PB, r => r.pb); band('by', YB, r => r.yb); band('bk', KB, r => r.kb);
 }
+function segments(counts, order, colors, names, max){
+  return order.filter(g => counts[g]).map(g => `<i style="width:${counts[g]/max*100}%;background:${colors[g]}" title="${names[g]}:${counts[g]}台"></i>`).join('');
+}
 function hbar(label, a, b, max){
-  return `<div class="hb"><div>${label}</div><div class="tr"><div class="b1" style="width:${a/max*100}%"></div><div class="b2" style="width:${b/max*100}%"></div></div><div class="n">${a}台 / 前年${b}台</div></div>`;
+  const sum = x => x.reduce((s,v) => s+v, 0);
+  return `<div class="hb"><div>${label}</div><div class="tr"><div class="bar">${segments(a, STACK, GC, GN, max)}</div><div class="bar old">${segments(b, STACK, GC, GN, max)}</div></div><div class="n">${sum(a)}台 / 前年${sum(b)}台</div></div>`;
 }
 
 function drawStock(){
@@ -604,15 +810,17 @@ function drawStock(){
   const st = DATA.stock.rows.filter(s => !S.names.size || S.names.has(s[1]));
   const d = DATA.stock.date;
   const AB = [[-1e9,30,'〜30日'],[31,60,'31〜60日'],[61,90,'61〜90日'],[91,180,'91〜180日'],[181,365,'181〜365日'],[366,730,'1〜2年'],[731,1e9,'2年超']];
-  const ac = AB.map(b => st.filter(s => s[0] >= b[0] && s[0] <= b[1]).length);
+  const SN = ['JU','USS新潟','TAA','その他(買取等)'], SC = ['var(--s-ju)','var(--s-uss)','var(--s-taa)','var(--s-other)'];
+  const inBand = AB.map(b => st.filter(s => s[0] >= b[0] && s[0] <= b[1]));
+  const ac = inBand.map(x => x.length);
   const mx = Math.max(1, ...ac);
   const count = i => { const o = Object.create(null); st.forEach(s => { o[s[i]] = (o[s[i]] || 0) + 1; }); return Object.entries(o).sort((a,b) => b[1]-a[1]); };
   const median = st.length ? st.map(s => s[0]).sort((a,b) => a-b)[Math.floor(st.length/2)] : 0;
   const list = entries => entries.map(([k,v]) => `<div>${esc(k)}:${v}台</div>`).join('');
   $('stock').innerHTML =
     `<div class="sub">${d[0]}年${d[1]}月${d[2]}日の棚卸/在庫 <b>${st.length}台</b>、在庫金額 <b>${fmt(st.reduce((s,x) => s + x[4], 0))}千円</b>、仕入からの日数の中央値 ${median}日</div>` +
-    `<div class="cols" style="margin-top:8px"><div>${AB.map((b,i) => `<div class="hb"><div>${b[2]}</div><div class="tr"><div class="b1" style="width:${ac[i]/mx*100}%"></div></div><div class="n">${ac[i]}台</div></div>`).join('')}</div>` +
-    `<div><div class="sub">仕入先</div>${list(count(2))}<div class="sub" style="margin-top:8px">車名の多い順</div>${list(count(1).slice(0,8))}</div></div>`;
+    `<div class="cols" style="margin-top:8px"><div>${AB.map((b,i) => `<div class="hb"><div>${b[2]}</div><div class="tr"><div class="bar">${segments(SN.map(n => inBand[i].filter(s => s[2] === n).length), [0,1,2,3], SC, SN, mx)}</div></div><div class="n">${ac[i]}台</div></div>`).join('')}</div>` +
+    `<div><div class="sub">仕入先(色は左の棒の内訳)</div>${count(2).map(([k,v]) => `<div>${legendItem(esc(k), SC[SN.indexOf(k)])}:${v}台</div>`).join('')}<div class="sub" style="margin-top:8px">車名の多い順</div>${list(count(1).slice(0,8))}</div></div>`;
 }
 
 function updateSales(){
@@ -621,12 +829,241 @@ function updateSales(){
   $('salesBody').hidden = !has;
   if(has){ renderFilters(); select(); drawSales(); }
   drawStock();
+  labelTables();
 }
+
+/* ========== タブ: カーセンサー市場 ==========
+   データは vehicle_history.csv(スクレイピングの累積)。件数が多いので IndexedDB に保存する。
+   rows: [車種, 店舗, エリア, 年式, 走行(万km), 4WD, 初掲載日, 最終日, 成約, 初期価格, 現在価格, 値下げ回数, 掲載日数]
+   own:  {行番号: [url, グレード]}(自社の車だけ) */
+let MARKET = null;
+const OWN_SHOP = 'シエルオートワークス';
+const MK = {K:0, SHOP:1, AREA:2, YEAR:3, KM:4, WD:5, FIRST:6, LAST:7, SOLD:8, INIT:9, CUR:10, DOWN:11, DAYS:12};
+
+function idb(mode, fn){
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('ciel-analysis', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('kv');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction('kv', mode);
+      const req = fn(tx.objectStore('kv'));
+      tx.oncomplete = () => { db.close(); resolve(req.result); };
+      tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
+    };
+  });
+}
+
+const dayNum = s => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(s || ''); return m ? Date.UTC(+m[1], +m[2]-1, +m[3]) / 86400000 : null; };
+const dayStr = n => { const d = new Date(n * 86400000); return `${d.getUTCFullYear()}/${d.getUTCMonth()+1}/${d.getUTCDate()}`; };
+
+function buildMarket(csv){
+  const idx = {}; csv[0].forEach((h,i) => { idx[h] = i; });
+  const get = (r,k) => idx[k] == null ? '' : (r[idx[k]] || '');
+  const keys = [], shops = [], areas = [], maps = [new Map(), new Map(), new Map()];
+  const intern = (list, map, v) => { let i = map.get(v); if(i === undefined){ i = list.push(v) - 1; map.set(v, i); } return i; };
+  const labels = [], rows = [], own = {};
+  let asOf = 0, start = Infinity;
+  for(let n=1; n<csv.length; n++){
+    const r = csv[n];
+    const first = dayNum(get(r,'first_seen')), last = dayNum(get(r,'last_seen'));
+    if(first === null || last === null) continue;
+    const k = intern(keys, maps[0], get(r,'car_key') || '(不明)');
+    const grade = get(r,'grade_full');
+    const label = grade.trim().split(/\s+/)[0];
+    if(label){ labels[k] = labels[k] || new Map(); labels[k].set(label, (labels[k].get(label) || 0) + 1); }
+    const shop = get(r,'shop_name');
+    const km = parseFloat(get(r,'mileage'));
+    const price = v => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };
+    if(shop.includes(OWN_SHOP)) own[rows.length] = [get(r,'url'), grade.slice(0,60)];
+    rows.push([k, intern(shops, maps[1], shop), intern(areas, maps[2], get(r,'shop_area')),
+      parseInt(get(r,'year_western'), 10) || 0,
+      Number.isFinite(km) ? (get(r,'mileage').includes('万') ? km : km/10000) : -1,
+      get(r,'drive') === '4WD' ? 1 : 0, first, last, get(r,'status') === 'sold' ? 1 : 0,
+      price(get(r,'initial_price')), price(get(r,'current_price')),
+      parseInt(get(r,'price_down_count'), 10) || 0, parseInt(get(r,'days_listed'), 10) || 0]);
+    if(last > asOf) asOf = last;
+    if(first < start) start = first;
+  }
+  if(!rows.length) throw new Error('掲載データの行がありません');
+  const names = keys.map((key,i) => labels[i] ? [...labels[i]].sort((a,b) => b[1]-a[1])[0][0] : key);
+  return {asOf, start, keys:names, shops, areas, rows, own};
+}
+
+const PRICE_BANDS = [[0,50,'〜50万'],[50,80,'50〜80万'],[80,100,'80〜100万'],[100,150,'100〜150万'],[150,200,'150〜200万'],[200,300,'200〜300万'],[300,500,'300〜500万'],[500,1e9,'500万〜']];
+const priceBand = p => PRICE_BANDS.findIndex(b => p >= b[0] && p < b[1]);
+let MF = {period:30, car:-1, area:-1, band:new Set(), drive:new Set()};
+
+const median = a => { if(!a.length) return null; const s = [...a].sort((x,y) => x-y), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h-1]+s[h])/2; };
+const man = v => v === null ? '−' : v.toFixed(1);
+const pct = (a,b) => b ? (a/b*100).toFixed(1) + '%' : '−';
+
+/* 期間内の 成約数・掲載数・平均成約日数 などをまとめる(carsensor_analyze.py と同じ数え方) */
+function tally(){ return {total:0, listed:0, sold:0, days:0, downSold:0, active:0, prices:[]}; }
+function addTally(t, r, from){
+  const sold = r[MK.SOLD] === 1;
+  t.total++;
+  if(!sold || r[MK.LAST] > from) t.listed++;
+  if(sold && r[MK.LAST] > from){ t.sold++; t.days += r[MK.DAYS]; if(r[MK.DOWN] > 0) t.downSold++; }
+  if(!sold){ t.active++; if(r[MK.CUR] > 0) t.prices.push(r[MK.CUR]); }
+}
+const avgDays = t => t.sold ? (t.days/t.sold).toFixed(1) + '日' : '−';
+function groupTally(rows, keyIdx, from){
+  const m = new Map();
+  rows.forEach(r => { let t = m.get(r[keyIdx]); if(!t) m.set(r[keyIdx], t = tally()); addTally(t, r, from); });
+  return m;
+}
+const MK_COLOR = ['var(--g-retail)','var(--g-aa)'], MK_NAME = ['成約','掲載中'];
+const mkCards = list => list.map(([k,v]) => `<div class="card"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+
+function marketFilters(){
+  const fb = $('mkFilter'); fb.innerHTML = '';
+  const row = label => { const r = el('div', {className:'frow'}); r.appendChild(el('label', {className:'t', textContent:label})); fb.appendChild(r); return r; };
+  const select = (r, key, all, options) => {
+    const s = el('select');
+    s.appendChild(el('option', {value:-1, textContent:all}));
+    options.forEach(([i,text]) => s.appendChild(el('option', {value:i, textContent:text, selected:MF[key] === i})));
+    s.onchange = () => { MF[key] = Number(s.value); updateMarket(); };
+    r.appendChild(s);
+  };
+  const toggle = (set, v) => { set.has(v) ? set.delete(v) : set.add(v); updateMarket(); };
+  let r = row('成約の期間');
+  [[7,'直近1週'],[30,'直近1か月'],[0,'全期間']].forEach(([v,t]) => r.appendChild(pill(t, MF.period === v, () => { MF.period = v; updateMarket(); })));
+  r = row('車種・地域');
+  const counts = new Map(); MARKET.rows.forEach(x => counts.set(x[MK.K], (counts.get(x[MK.K]) || 0) + 1));
+  select(r, 'car', 'すべての車種', [...counts].sort((a,b) => b[1]-a[1]).map(([i,c]) => [i, `${MARKET.keys[i]}(${c})`]));
+  select(r, 'area', 'すべての地域', MARKET.areas.map((a,i) => [i, a || '(不明)']).sort((a,b) => a[1].localeCompare(b[1], 'ja')));
+  r = row('価格帯'); PRICE_BANDS.forEach((b,i) => r.appendChild(pill(b[2], MF.band.has(i), () => toggle(MF.band, i))));
+  r = row('駆動'); ['2WD','4WD'].forEach((n,i) => r.appendChild(pill(n, MF.drive.has(i), () => toggle(MF.drive, i))));
+  const rs = el('button', {className:'btn', textContent:'絞り込みを全部リセット'});
+  rs.onclick = () => { MF = {period:30, car:-1, area:-1, band:new Set(), drive:new Set()}; updateMarket(); };
+  r.appendChild(rs);
+}
+
+function updateMarket(){
+  $('marketEmpty').hidden = !!MARKET;
+  $('marketBody').hidden = !MARKET;
+  if(!MARKET) return;
+  marketFilters();
+  const {asOf, start, keys, shops} = MARKET;
+  const from = MF.period ? asOf - MF.period : -Infinity;
+  const periodName = MF.period === 7 ? '直近1週' : MF.period === 30 ? '直近1か月' : '全期間';
+  const rows = MARKET.rows.filter(r => (MF.car < 0 || r[MK.K] === MF.car) && (MF.area < 0 || r[MK.AREA] === MF.area) &&
+    (!MF.band.size || MF.band.has(priceBand(r[MK.INIT]))) && (!MF.drive.size || MF.drive.has(r[MK.WD])));
+  const ownShop = shops.findIndex(s => s.includes(OWN_SHOP));
+  $('mkSrc').textContent = `カーセンサー新潟の掲載データ/${dayStr(start)}〜${dayStr(asOf)}/全${fmt(MARKET.rows.length)}台`;
+
+  const all = tally(); rows.forEach(r => addTally(all, r, from));
+  $('mkCards').innerHTML = mkCards([['掲載中', `${fmt(all.active)}<small> 台</small>`], [`成約(${periodName})`, `${fmt(all.sold)}<small> 台</small>`],
+    ['回転率', pct(all.sold, all.listed)], ['平均成約日数', avgDays(all)]]);
+
+  const byShop = groupTally(rows, MK.SHOP, from);
+  const ranking = [...byShop].filter(([,t]) => t.total >= 5 && t.listed > 0)
+    .sort((a,b) => b[1].sold/b[1].listed - a[1].sold/a[1].listed || b[1].sold - a[1].sold);
+  const ownT = byShop.get(ownShop) || tally();
+  const rank = ranking.findIndex(([s]) => s === ownShop);
+  $('mkOwnCards').innerHTML = mkCards([['掲載中', `${ownT.active}<small> 台</small>`], [`成約(${periodName})`, `${ownT.sold}<small> 台</small>`],
+    ['回転率', pct(ownT.sold, ownT.listed)], ['回転率の順位', rank < 0 ? '−' : `${rank+1}<small> 位 / ${ranking.length}店</small>`]]);
+
+  drawWeeks(rows, asOf, start);
+
+  const bands = PRICE_BANDS.map((_,i) => { const t = tally(); rows.forEach(r => { if(priceBand(r[MK.INIT]) === i) addTally(t, r, from); }); return t; });
+  const bmax = Math.max(1, ...bands.map(t => t.sold + t.active));
+  $('mkBand').innerHTML = `<div class="legend">${MK_NAME.map((n,i) => legendItem(n, MK_COLOR[i])).join('')}</div>` +
+    `<table><tr><th class="l">価格帯</th><th class="l">内訳</th><th>成約</th><th>掲載中</th><th>回転率</th><th>平均成約日数</th></tr>` +
+    bands.map((t,i) => `<tr><td>${PRICE_BANDS[i][2]}</td><td class="l"><span class="mini" style="width:240px">${segments([t.sold, t.active], [0,1], MK_COLOR, MK_NAME, bmax)}</span></td><td>${t.sold}</td><td>${t.active}</td><td>${pct(t.sold, t.listed)}</td><td>${avgDays(t)}</td></tr>`).join('') + '</table>';
+
+  const byCar = groupTally(rows, MK.K, from);
+  const ownByCar = groupTally(rows.filter(r => r[MK.SHOP] === ownShop), MK.K, from);
+  const cars = [...byCar].sort((a,b) => b[1].sold - a[1].sold || b[1].active - a[1].active).slice(0,30);
+  const cmax = Math.max(1, ...cars.map(([,t]) => t.sold + t.active));
+  $('mkCar').innerHTML = `<tr><th class="l">車種</th><th class="l">${MK_NAME.map((n,i) => legendItem(n, MK_COLOR[i])).join(' ')}</th><th>成約</th><th>掲載中</th><th>回転率</th><th>平均成約日数</th><th>掲載中の価格中央値(万)</th><th>値下げ後の成約</th><th>自社の掲載中</th></tr>` +
+    cars.map(([k,t]) => `<tr><td>${esc(keys[k])}</td><td class="l"><span class="mini">${segments([t.sold, t.active], [0,1], MK_COLOR, MK_NAME, cmax)}</span></td><td>${t.sold}</td><td>${t.active}</td><td>${pct(t.sold, t.listed)}</td><td>${avgDays(t)}</td><td>${man(median(t.prices))}</td><td>${pct(t.downSold, t.sold)}</td><td>${(ownByCar.get(k) || {}).active || ''}</td></tr>`).join('');
+
+  drawOwn(ownShop);
+
+  const shopRow = ([s,t], i) => `<tr class="${s === ownShop ? 'own' : ''}"><td>${i+1}</td><td class="l">${esc(shops[s])}</td><td>${t.listed}</td><td>${t.sold}</td><td>${t.active}</td><td>${pct(t.sold, t.listed)}</td><td>${avgDays(t)}</td></tr>`;
+  let html = ranking.slice(0,20).map(shopRow).join('');
+  if(rank >= 20) html += shopRow(ranking[rank], rank);
+  $('mkShop').innerHTML = `<tr><th>順位</th><th class="l">店舗</th><th>掲載</th><th>成約</th><th>掲載中</th><th>回転率</th><th>平均成約日数</th></tr>` + html;
+  labelTables();
+}
+
+/* 取得を始めた最初の1週間は、元から載っていた車がまとめて「新着」になるので、グラフに含めない */
+function drawWeeks(rows, asOf, start){
+  const n = Math.max(1, Math.min(26, Math.floor((asOf - start - 7) / 7)));
+  const weeks = Array.from({length:n}, (_,i) => ({end:asOf - 7*(n-1-i), v:[0,0]}));
+  const put = (day, k) => { const i = n - 1 - Math.floor((asOf - day) / 7); if(i >= 0 && i < n) weeks[i].v[k]++; };
+  rows.forEach(r => {
+    if(r[MK.FIRST] > start + 7) put(r[MK.FIRST], 0);
+    if(r[MK.SOLD]) put(r[MK.LAST], 1);
+  });
+  const names = ['新着','成約'], colors = ['var(--g-aa)','var(--g-retail)'];
+  const sm = NARROW.matches;
+  const W=sm?380:1000, H=280, L=sm?36:48, Rr=sm?12:10, Tp=16, B=28, pw=W-L-Rr, ph=H-Tp-B, gw=pw/n;
+  const every = sm ? 5 : n <= 13 ? 1 : 2;
+  const mx = Math.max(1, ...weeks.flatMap(w => w.v));
+  const mag = Math.pow(10, Math.floor(Math.log10(mx)));
+  const step = Math.max(1, mx/mag > 5 ? mag*2 : mx/mag > 2 ? mag : mag/2);
+  const top = Math.ceil(mx/step)*step;
+  const yy = v => Tp + ph*(1 - v/top);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%">`;
+  for(let t=0; t<=top; t+=step) svg += `<line x1="${L}" x2="${W-Rr}" y1="${yy(t)}" y2="${yy(t)}" stroke="var(--border)"/><text x="${L-6}" y="${yy(t)+4}" text-anchor="end">${fmt(t)}</text>`;
+  const bw = Math.min(18, gw*0.4);
+  weeks.forEach((w,i) => {
+    const cx = L + gw*i + gw/2, d = new Date(w.end*86400000), label = `${d.getUTCMonth()+1}/${d.getUTCDate()}`;
+    if((n-1-i) % every === 0) svg += `<text x="${cx}" y="${H-8}" text-anchor="middle">${label}</text>`;
+    w.v.forEach((v,k) => {
+      svg += `<rect x="${cx + (k ? 0.5 : -bw-0.5)}" y="${yy(v)}" width="${bw}" height="${yy(0)-yy(v)}" fill="${colors[k]}" rx="2"><title>${label}までの1週間 ${names[k]}:${v}台</title></rect>`;
+    });
+  });
+  $('mkWeek').innerHTML = svg + '</svg>';
+  $('mkWeekLg').innerHTML = names.map((x,i) => legendItem(x, colors[i])).join('') + '<span class="sub">日付は各週の最終日</span>';
+}
+
+/* 自社の掲載中の車と、他店の同じ車種・年式±2年の相場(絞り込みは車種だけ反映) */
+function drawOwn(ownShop){
+  const active = MARKET.rows.filter(r => !r[MK.SOLD]);
+  const mine = [];
+  MARKET.rows.forEach((r,i) => { if(r[MK.SHOP] === ownShop && !r[MK.SOLD] && (MF.car < 0 || r[MK.K] === MF.car)) mine.push([r,i]); });
+  mine.sort((a,b) => b[0][MK.DAYS] - a[0][MK.DAYS]);
+  const others = new Map();
+  active.forEach(r => { if(r[MK.SHOP] !== ownShop && r[MK.CUR] > 0){ if(!others.has(r[MK.K])) others.set(r[MK.K], []); others.get(r[MK.K]).push(r); } });
+  $('mkOwn').innerHTML = `<tr><th class="l">車種</th><th class="l">グレード</th><th>年式</th><th>走行(万km)</th><th>価格(万)</th><th>値下げ</th><th>掲載日数</th><th>相場(万)</th><th>相場との差</th><th>比較台数</th></tr>` +
+    (mine.length ? mine.map(([r,i]) => {
+      const [url, grade] = MARKET.own[i] || ['', ''];
+      const peers = r[MK.YEAR] ? (others.get(r[MK.K]) || []).filter(p => p[MK.YEAR] && Math.abs(p[MK.YEAR] - r[MK.YEAR]) <= 2) : [];
+      const m = peers.length >= 3 ? median(peers.map(p => p[MK.CUR])) : null;
+      const diff = m === null ? null : r[MK.CUR] - m;
+      const link = url.startsWith('https://www.carsensor.net/') ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(grade)}</a>` : esc(grade);
+      const cls = r[MK.DAYS] >= 90 ? 'bad' : r[MK.DAYS] >= 60 ? 'warn' : '';
+      return `<tr><td>${esc(MARKET.keys[r[MK.K]])}</td><td class="l grade">${link}</td><td>${r[MK.YEAR] || '−'}</td><td>${r[MK.KM] < 0 ? '−' : +r[MK.KM].toFixed(1)}</td><td>${man(r[MK.CUR] || null)}</td><td>${r[MK.DOWN] || ''}</td><td class="${cls}">${r[MK.DAYS]}日</td><td>${man(m)}</td><td>${diff === null ? '−' : (diff > 0 ? '+' : '') + diff.toFixed(1)}</td><td>${peers.length}</td></tr>`;
+    }).join('') : '<tr><td colspan="10">掲載中の車はありません</td></tr>');
+}
+
+/* ========== 狭い画面 ========== */
+const NARROW = window.matchMedia('(max-width:760px)');
+function labelTables(){
+  document.querySelectorAll('table').forEach(t => {
+    const rows = t.querySelectorAll('tr');
+    if(!rows.length) return;
+    const heads = [...rows[0].children].map(c => c.textContent.trim());
+    rows.forEach((r,i) => { if(i) [...r.children].forEach((td,k) => {
+      td.setAttribute('data-label', heads[k] || '');
+      if(td.classList.contains('grade') || td.querySelector('.mini')) td.classList.add('wide');
+    }); });
+  });
+}
+document.querySelectorAll('.filterToggle').forEach(b => {
+  b.onclick = () => { const open = $(b.dataset.target).classList.toggle('open'); b.textContent = open ? '絞り込みを閉じる ▴' : '絞り込み ▾'; };
+});
 
 /* ========== タブ ==========
    分析ページを増やすときは、<section id="tab-xxx"> を追加して、ここに1行足す。 */
 const TABS = [
   {id:'sales', label:'売上台数', render:updateSales},
+  {id:'market', label:'カーセンサー市場', render:updateMarket},
 ];
 let currentTab = TABS.find(t => '#'+t.id === location.hash) || TABS[0];
 
@@ -641,10 +1078,15 @@ function showTab(){
   currentTab.render();
 }
 function renderAll(){ renderDataInfo(); showTab(); }
+NARROW.addEventListener('change', () => showTab());
 
 resetState();
-$('uploadPanel').open = !DATA.sales.length && !DATA.stock;
 renderAll();
+syncOnOpen();
+idb('readonly', s => s.get('market')).catch(() => null).then(m => {
+  if(m && !MARKET){ MARKET = m; renderAll(); }
+  $('uploadPanel').open = !DATA.sales.length && !DATA.stock && !MARKET;
+});
 </script>
 </body>
 </html>
