@@ -57,6 +57,7 @@ const firebaseConfig = {
 | `flyerCarPhotos/{normVin}` | flyer.html | - | - | チラシ用の背景透過車両画像(1台1枚)。`{name, data:Base64(WebP/PNG・縮小済み), ua}`。AA画像(`aaPhotos`)とは別物 |
 | `flyerCarPhotoIndex/{normVin}` | flyer.html | - | - | `flyerCarPhotos` に画像があるかの目印 `{ua}`(一覧表示用に軽く読むため) |
 | `carsensorRestoration` | カーセンサーのスクレイピング(python フォルダの carsensor 系スクリプト。carsensor_daily.bat から毎朝実行。このリポジトリの外) | - | ads.html | カーセンサー掲載中の自社車両の修復歴。`{updatedAt, items:{<URLの物件ID>:{total(支払総額・円), year, mileage(km), color, restoration('あり'\|'なし'), url, fetchedAt}}}`。毎朝、自社分だけでノード全体を置き換える(書き込み元はスクレイピングのみ)。値の形式: updatedAt・fetchedAt はミリ秒の数値。total は円の整数(84.8万円→848000、四捨五入で誤差を避ける)。mileage は km の整数(13.9万km→139000)で、取れない場合は 0 にせず null か省略。year は西暦4桁の文字列。color はページ表記のまま(全角可)、空欄なら空文字。ads.html は総額・走行距離を1,000単位に丸めて照合する。車台番号を持たないため、ads.html は 支払総額・年式・走行距離・色 の4項目でカーセンサーの行と突き合わせ、修復歴の「候補」として表示する(優先順位: 手動設定 > グーネット > このノード。manualShufuku へ自動で書き込まない) |
+| `analysisData/meta`, `analysisData/body` | analysis.html | - | - | 分析用データ(2026-12-08追加)。他の端末で同じ分析を見るために保存する。`meta={updatedAt, salesCount, stockDate}`。`body` = 売上と在庫の最小限の項目(日付・区分・車名・年式・支払総額・走行距離、在庫日数・仕入先区分・在庫金額の合計)を gzip+base64 にした文字列。顧客の個人情報・車台番号は含まない。開いた時は meta だけを get で読み、updatedAt が変わった時だけ body を読む(常時購読しない)。meta と body は1回の update で同時に書く |
 | `newsLog` | car-app | ハブ(棚卸CSVでの新規登録の通知) | - | 変更履歴(car-appが3ヶ月より古いものを自動削除) |
 | `inspections`, `inspectionPhotos`, `loanHistories` | car-app | - | - | car-app専用(点検シート・貸出履歴) |
 | `listings`, `listingPhotos` | (廃止) | - | car-app(読取・削除のみ) | v1.90で廃止した旧方式の残り |
@@ -122,7 +123,7 @@ function normVin(v){ return (v||'').replace(/\s+/g,'').toUpperCase(); }
 | `pricing.html` | `cielautoworks/ciel-system` | `pricing.html` |
 | `pricetag.html` | `cielautoworks/ciel-system` | `pricetag.html`(2026-10-16にGitHub上の存在を確認済み) |
 | `flyer.html` | `cielautoworks/ciel-system` | `flyer.html`(チラシ作成。2026-10-20新規。ハブにリンクあり) |
-| `analysis.html` | `cielautoworks/ciel-system` | `analysis.html`(分析。2026-12-08 v1.00。ハブに「分析」リンク。売上台数ダッシュボード: 売上・棚卸のCSVをブラウザ内で集計し、結果はそのブラウザの localStorage にだけ保存。Firebaseは読み書きしない) |
+| `analysis.html` | `cielautoworks/ciel-system` | `analysis.html`(分析。2026-12-08 v1.00。ハブに「分析」リンク。売上台数ダッシュボード: 売上・棚卸のCSVをブラウザ内で集計する。他の端末と共有する分析データだけを自分専用ノード `analysisData` に保存し、他のノードは読み書きしない。カーセンサー市場のデータはブラウザ内だけに保存) |
 
 既知の未対応事項: `ciel-system`リポジトリ内に、正しい`ju-history.html`とは別にハイフンなしの`juhistory.html`という重複ファイルが存在する(過去のリネームミスの残骸)。削除は破壊的操作のため未実施。
 

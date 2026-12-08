@@ -13,7 +13,7 @@
 | `pricing.html` | プライシング |
 | `pricetag.html` | 価格表作成 |
 | `flyer.html` | チラシ作成(骨組みをデザインし、PDF等で出力) |
-| `analysis.html` | 分析(売上台数ダッシュボード。CSVをブラウザ内で集計し、Firebaseは使わない) |
+| `analysis.html` | 分析(売上台数ダッシュボード。CSVをブラウザ内で集計。書き込むのは自分専用の `analysisData` だけ) |
 
 - 各HTMLは互いのコードを参照しない独立ファイル。つながりはFirebaseとURL遷移(`?q=`)だけ。
 - `juhistory.html`(ハイフンなし)は過去のリネームミスの残骸。参照も編集もしないこと。削除はユーザーの指示があるまで行わない。
