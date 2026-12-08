@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>分析 | シエルオートワークス</title>
+<script>
+(function(){
+  var t = null;
+  try{ t = localStorage.getItem('ciel-theme'); }catch(e){}
+  if(t !== 'light' && t !== 'dark') t = 'dark';
+  document.documentElement.setAttribute('data-theme', t);
+})();
+</script>
+<style>
+:root{
+  --sky:#4AABCF; --pink:#D97A9A;
+  --bg:#f5f6f4; --card:#ffffff; --border:#e2e2de;
+  --text:#232320; --text-sub:#6b6b65; --text-muted:#9a9a92;
+  --danger-text:#a32d2d; --ok-bg:#e9f4ea; --ok-text:#2c6b34; --warn-text:#8a5a0a;
+  --header-bg:linear-gradient(90deg,var(--sky),#3d8fae); --header-text:#fff;
+  --c1:#2f6fdb; --c2:#e08a1e; --c3:#7b8494; --c4:#1f9d6b;
+  --cur:#2f6fdb; --prev:#b9c4d6; --prev2:#dde3ee; --neg:#d64545; --pos:#1f9d6b;
+}
+html[data-theme="dark"]{
+  --bg:#0e0f13; --card:#181a20; --border:#2e313a;
+  --text:#f0f0f0; --text-sub:#a9adb8; --text-muted:#6e7280;
+  --danger-text:#ff45d0; --ok-bg:#0f1f14; --ok-text:#33ff6e; --warn-text:#e8ff4d;
+  --header-bg:#12141a; --header-text:#f0f0f0;
+  --c1:#5b92f0; --c2:#f0a447; --c3:#9aa3b2; --c4:#3ec08c;
+  --cur:#5b92f0; --prev:#6a778c; --prev2:#3b4452; --neg:#ff7a7a; --pos:#3ec08c;
+}
+*{box-sizing:border-box;}
+body{margin:0;font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;background:var(--bg);color:var(--text);line-height:1.6;}
+header{background:var(--header-bg);color:var(--header-text);padding:20px 28px;}
+.header-row{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;}
+header h1{margin:0;font-size:20px;font-weight:600;}
+header p{margin:4px 0 0;font-size:13px;opacity:.9;}
+.headerBtn{background:transparent;border:2px solid rgba(255,255,255,0.7);color:#fff;border-radius:8px;padding:7px 18px;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;font-family:inherit;}
+.headerBtn:hover{background:rgba(255,255,255,0.12);box-shadow:0 0 8px rgba(255,255,255,0.7);}
+html[data-theme="dark"] .headerBtn{border-color:var(--sky);color:var(--sky);}
+html[data-theme="dark"] .headerBtn:hover{background:rgba(74,171,207,0.12);box-shadow:0 0 8px var(--sky);}
+.wrap{padding:20px 28px 60px;max-width:1200px;margin:0 auto;}
+
+.uploadPanel{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:16px;}
+.uploadPanel summary{cursor:pointer;font-weight:600;font-size:13.5px;}
+.dropZone{margin-top:12px;padding:22px;border:2px dashed var(--sky);border-radius:10px;text-align:center;color:var(--text-sub);background:var(--bg);cursor:pointer;font-size:13px;}
+body.dragging .dropZone{background:var(--ok-bg);border-color:var(--ok-text);}
+.uploadStatus{font-size:12px;margin-top:8px;white-space:pre-line;color:var(--ok-text);}
+.uploadStatus.err{color:var(--danger-text);}
+.dataInfo{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--text-sub);margin-top:10px;}
+
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:2px solid var(--border);margin-bottom:16px;}
+.tabs button{border:0;background:transparent;color:var(--text-sub);font:inherit;font-size:14px;font-weight:600;padding:8px 18px;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;}
+.tabs button.on{color:var(--sky);border-bottom-color:var(--sky);}
+
+h2{font-size:16px;margin:28px 0 10px;}
+.sub{color:var(--text-sub);font-size:13px;}
+.panel{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 16px;overflow-x:auto;}
+.empty{text-align:center;color:var(--text-sub);padding:36px 16px;}
+.frow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:5px 0;}
+.frow>label.t{font-size:12.5px;color:var(--text-sub);min-width:64px;}
+select,input[type=text]{font:inherit;font-size:13px;color:var(--text);background:var(--card);border:1px solid var(--border);border-radius:8px;padding:4px 8px;}
+.pill{display:inline-flex;align-items:center;gap:5px;border:2px solid var(--border);border-radius:999px;padding:2px 11px;font-size:12.5px;cursor:pointer;user-select:none;color:var(--text-sub);}
+.pill.on{border-color:var(--sky);color:var(--text);background:rgba(74,171,207,0.18);}
+.dot{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:5px;}
+.btn{border:2px solid var(--sky);background:var(--card);color:var(--sky);border-radius:8px;padding:3px 12px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;}
+.chips{display:flex;flex-wrap:wrap;gap:6px;max-height:90px;overflow:auto;margin-top:4px;}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px;}
+.card{background:var(--card);border:2px solid var(--border);border-radius:10px;padding:12px 16px;}
+.card .k{color:var(--text-sub);font-size:12px;}
+.card .v{font-size:24px;font-weight:700;}
+.card .v small{font-size:13px;font-weight:400;color:var(--text-sub);}
+table{border-collapse:collapse;width:100%;font-size:13px;min-width:560px;}
+th,td{padding:6px 9px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap;}
+th{color:var(--text-sub);font-weight:600;}
+th:first-child,td:first-child{text-align:left;}
+tr.tot td{font-weight:700;border-top:2px solid var(--border);}
+.up{color:var(--pos);} .down{color:var(--neg);}
+.seg{display:inline-flex;border:2px solid var(--sky);border-radius:20px;overflow:hidden;margin-bottom:10px;}
+.seg button{border:0;background:var(--card);color:var(--sky);padding:5px 14px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;}
+.seg button.on{background:var(--sky);color:#fff;}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;margin:4px 0;}
+svg text{fill:var(--text-sub);font-size:11px;}
+svg .val{fill:var(--text);font-weight:700;}
+.hb{display:grid;grid-template-columns:130px 1fr 150px;gap:8px;align-items:center;margin:4px 0;font-size:13px;}
+.hb .tr{height:20px;position:relative;}
+.hb .b1,.hb .b2{height:9px;border-radius:3px;position:absolute;left:0;}
+.hb .b1{top:0;background:var(--cur);}
+.hb .b2{top:10px;background:var(--prev);}
+.hb .n{text-align:right;white-space:nowrap;}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;}
+.note{font-size:13px;color:var(--text-sub);}
+.note li{margin:3px 0;}
+@media (max-width:640px){
+  header,.wrap{padding-left:16px;padding-right:16px;}
+  .hb{grid-template-columns:90px 1fr 120px;}
+  .cols{grid-template-columns:1fr;}
+}
+
+.settingsOverlay{position:fixed;inset:0;background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;z-index:100;}
+.settingsPanel{background:var(--card);border:2px solid var(--border);border-radius:14px;padding:22px 24px;width:340px;max-width:90vw;}
+.settingsPanel h3{margin:0 0 16px;font-size:15px;}
+.settingsRow{display:flex;justify-content:space-between;align-items:center;padding:12px 0;font-size:13px;}
+.settingsCloseBtn{margin-top:16px;width:100%;padding:8px;}
+[hidden]{display:none !important;}
+</style>
+</head>
+<body>
+<header>
+<div class="header-row">
+  <div>
+    <h1>分析 <span style="font-size:12px;font-weight:400;opacity:.75;">v1.00</span></h1>
+    <p>CSVを読み込んで集計します。　※データはこのパソコンのブラウザ内にだけ保存されます(ネットには送りません)</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-shrink:0;">
+    <a class="headerBtn" href="./index.html">🏠 一覧へ</a>
+    <button class="headerBtn" id="settingsBtn">⚙ 設定</button>
+  </div>
+</div>
+</header>
+
+<div class="settingsOverlay" id="settingsOverlay" hidden>
+  <div class="settingsPanel">
+    <h3>設定</h3>
+    <label class="settingsRow"><span>ダークモード</span><input type="checkbox" id="darkModeToggle"></label>
+    <button class="btn settingsCloseBtn" id="settingsCloseBtn">閉じる</button>
+  </div>
+</div>
+
+<div class="wrap">
+
+<details class="uploadPanel" id="uploadPanel">
+  <summary>📂 CSVを読み込んで最新の情報に更新</summary>
+  <p class="sub" style="margin:10px 0 0;">「車両売上一覧」と「車両棚卸一覧」のCSVを、このページのどこにでもドラッグ&amp;ドロップできます(複数まとめて可)。売上一覧は、CSVの「売上日付範囲」の分だけを置き換えます(それ以外の期間は残ります)。棚卸一覧は、まるごと置き換えます。最初の1回は、前年・前々年の売上一覧も読み込んでください。ここで読み込んでも在庫の登録はしません(登録はハブで行います)。</p>
+  <div class="dropZone" id="dropZone">📥 CSVをドラッグ&amp;ドロップ、またはクリックして選択</div>
+  <input type="file" id="fileInput" accept=".csv" multiple hidden>
+</details>
+<div class="uploadStatus" id="uploadStatus"></div>
+<div class="dataInfo"><span id="dataInfo"></span><button class="btn" id="clearBtn" hidden>保存データを消去</button></div>
+
+<nav class="tabs" id="tabs"></nav>
+
+<!-- ===== タブ: 売上台数 ===== -->
+<section id="tab-sales">
+  <div class="panel empty" id="salesEmpty">車両売上一覧のCSVを読み込むと、ここに表示されます。</div>
+  <div id="salesBody">
+    <div class="sub" id="src"></div>
+    <div class="panel" id="fbox" style="margin-top:8px;"></div>
+    <div class="cards" id="cards"></div>
+    <h2>月別の台数と昨対</h2>
+    <div class="seg" id="seg"></div>
+    <div class="panel"><div class="legend" id="lg"></div><div id="chart"></div></div>
+    <div class="panel" style="margin-top:12px"><table id="mtbl"></table></div>
+    <h2>区分別(今年と前年)</h2>
+    <div class="panel"><table id="gtbl"></table></div>
+    <h2>車種別ランキング</h2>
+    <div class="panel" id="names"></div>
+    <h2>価格帯・年式・走行距離で見る</h2>
+    <div class="cols">
+      <div class="panel"><div class="sub">支払総額の帯(千円)</div><div id="bp"></div></div>
+      <div class="panel"><div class="sub">年式の帯</div><div id="by"></div></div>
+      <div class="panel"><div class="sub">走行距離の帯</div><div id="bk"></div></div>
+    </div>
+  </div>
+  <h2>在庫(棚卸)</h2>
+  <div class="panel" id="stock"></div>
+  <h2>見方と注意</h2>
+  <div class="panel note"><ul>
+    <li><b>台数の数え方</b>:売上計上日付が属する年・月で数えます。「同じ日付まで比べる」をオンにすると、今年のデータが最後に入った日まで、前年も同じ日付までで比べます。</li>
+    <li><b>区分</b>:請求先で分けています。「JU・USS等」=新潟県中古自動車販売商工組合(JU)とUSS。「業販」=そのほかの業者向け。「解体処分」=エコリサイクル・部品取車廃棄。「小売」=上記以外。<b>販路</b>の「直販/業販」は、整備販売ソフトの販売区分です。</li>
+    <li>車両売上一覧には原価が入っていないため、粗利は出していません。価格帯は、お客様の支払総額(千円)です。</li>
+    <li>絞り込み(区分・販路・車名・価格帯・年式・走行距離・新中古・月)は、売上の表とグラフに反映されます。在庫には車名の絞り込みだけ反映します。走行距離は、入力のない車を「不明」としています。</li>
+    <li>お客様の名前・住所・連絡先は保存しません(区分けに使うだけです)。</li>
+  </ul></div>
+</section>
+
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => Math.round(n).toLocaleString('ja-JP');
+
+/* ========== 設定 ========== */
+$('settingsBtn').onclick = () => {
+  $('darkModeToggle').checked = document.documentElement.getAttribute('data-theme') === 'dark';
+  $('settingsOverlay').hidden = false;
+};
+$('settingsCloseBtn').onclick = () => { $('settingsOverlay').hidden = true; };
+$('settingsOverlay').onclick = e => { if(e.target === $('settingsOverlay')) $('settingsOverlay').hidden = true; };
+$('darkModeToggle').onchange = e => {
+  const t = e.target.checked ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', t);
+  try{ localStorage.setItem('ciel-theme', t); }catch(err){}
+};
+
+/* ========== 保存データ ==========
+   sales: [年, 月, 日, 区分, 販路, 車名, 年式, 支払総額(千円), 走行距離, 新車フラグ]
+   stock: {date:[年,月,日], rows:[[在庫日数, 車名, 仕入先区分, 年式, 金額(千円)]]}
+   個人情報(請求先名など)は保存しない。 */
+const STORE_KEY = 'ciel-analysis-data-v1';
+let DATA = {sales:[], stock:null, updatedAt:null};
+try{
+  const saved = JSON.parse(localStorage.getItem(STORE_KEY));
+  if(saved && Array.isArray(saved.sales)) DATA = saved;
+}catch(e){}
+
+function saveData(){
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(DATA)); return true; }
+  catch(e){ return false; }
+}
+
+/* ========== CSV読み込み ========== */
+function decodeCsv(buf){
+  try{ return new TextDecoder('utf-8', {fatal:true}).decode(buf).replace(/^﻿/, ''); }
+  catch(e){ return new TextDecoder('shift_jis').decode(buf); }
+}
+function parseCsv(text){
+  const rows = []; let row = [], cell = '', q = false;
+  for(let i=0; i<text.length; i++){
+    const c = text[i];
+    if(q){
+      if(c === '"'){ if(text[i+1] === '"'){ cell += '"'; i++; } else q = false; }
+      else cell += c;
+    }else if(c === '"') q = true;
+    else if(c === ','){ row.push(cell); cell = ''; }
+    else if(c === '\n'){ row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if(c !== '\r') cell += c;
+  }
+  if(cell !== '' || row.length){ row.push(cell); rows.push(row); }
+  return rows;
+}
+const nk = x => (x || '').normalize('NFKC');
+const ERA = {'令和':2018, '平成':1988};
+function eraDate(x){
+  const m = /^(令和|平成)(\d+)\/(\d+)\/(\d+)/.exec(x || '');
+  return m ? [ERA[m[1]] + Number(m[2]), Number(m[3]), Number(m[4])] : null;
+}
+function eraDatesJp(x){  // 「令和08年1月1日～…」形式
+  return [...String(x || '').matchAll(/(令和|平成)(\d+)年(\d+)月(\d+)日/g)]
+    .map(m => [ERA[m[1]] + Number(m[2]), Number(m[3]), Number(m[4])]);
+}
+const dkey = d => d[0]*10000 + d[1]*100 + d[2];
+const dstr = d => `${d[0]}/${d[1]}/${d[2]}`;
+function num(x){
+  const s = String(x || '').replace(/,/g, '').trim();
+  const n = Number(s);
+  return s !== '' && Number.isFinite(n) ? n : null;
+}
+function carName(x){ const s = nk(x).trim(); return s ? s.split(/\s+/)[0] : '(不明)'; }
+
+function groupOf(billTo, kubun){
+  const nm = nk(billTo);
+  if(nm.includes('エコリサイクル') || nm.includes('部品取車廃棄')) return 2;  // 解体処分
+  if(nm.includes('商工組合') || nm.toUpperCase().includes('USS')) return 0;     // JU・USS等
+  if(kubun === '業販') return 1;
+  return 3;  // 小売
+}
+
+/* CSV1ファイルを解析して {type:'sales'|'stock', ...} を返す */
+function readCsvFile(name, buf){
+  const rows = parseCsv(decodeCsv(buf));
+  let head = -1, type = null;
+  for(let i=0; i<Math.min(rows.length, 40); i++){
+    const r = rows[i];
+    if(['売上計上日付','車名','請求先名','販売区分名','支払総額'].every(k => r.includes(k))){ head = i; type = 'sales'; break; }
+    if(['仕入日','車名','仕入先名','合計'].every(k => r.includes(k))){ head = i; type = 'stock'; break; }
+  }
+  if(!type) throw new Error('車両売上一覧・車両棚卸一覧のどちらでもありません');
+  const idx = {}; rows[head].forEach((h,i) => { idx[h] = i; });
+  const get = (r,k) => idx[k] == null ? '' : (r[idx[k]] || '');
+  const preamble = label => { const r = rows.slice(0, head).find(r => r[0] === label); return r ? r[1] : ''; };
+  const body = rows.slice(head + 1);
+
+  if(type === 'sales'){
+    const out = [];
+    body.forEach(r => {
+      const d = eraDate(get(r,'売上計上日付'));
+      if(!d) return;
+      const pay = num(get(r,'支払総額')), km = num(get(r,'走行距離')), yr = num(get(r,'年式年'));
+      out.push([d[0], d[1], d[2], groupOf(get(r,'請求先名'), get(r,'販売区分名')),
+        get(r,'販売区分名') === '直販' ? 0 : 1, carName(get(r,'車名')),
+        yr ? Math.trunc(yr) : 0, pay != null ? Math.round(pay/1000) : 0,
+        km > 0 ? Math.trunc(km) : 0, get(r,'新中古区分名') === '新車' ? 1 : 0]);
+    });
+    if(!out.length) throw new Error('売上の行がありません');
+    const range = eraDatesJp(preamble('売上日付範囲'));
+    const keys = out.map(dkey);
+    const from = range.length === 2 ? dkey(range[0]) : Math.min(...keys);
+    const to   = range.length === 2 ? dkey(range[1]) : Math.max(...keys);
+    return {type, name, rows:out, from, to, last:Math.max(...keys)};
+  }
+
+  const date = eraDatesJp(preamble('棚卸日条件'))[0];
+  if(!date) throw new Error('棚卸日が読み取れません');
+  const base = Date.UTC(date[0], date[1]-1, date[2]);
+  const out = [];
+  body.forEach(r => {
+    const bought = eraDate(get(r,'仕入日'));
+    if(!bought) return;
+    const v = nk(get(r,'仕入先名'));
+    const vg = v.includes('USS新潟') ? 'USS新潟' : v.includes('商工組合') ? 'JU' : v.includes('TAA') ? 'TAA' : 'その他(買取等)';
+    const yr = eraDate(get(r,'年式')), cost = num(get(r,'合計'));
+    out.push([Math.round((base - Date.UTC(bought[0], bought[1]-1, bought[2]))/86400000),
+      carName(get(r,'車名')), vg, yr ? yr[0] : 0, cost != null ? Math.round(cost/1000) : 0]);
+  });
+  if(!out.length) throw new Error('在庫の行がありません');
+  return {type, name, rows:out, date};
+}
+
+async function importFiles(files){
+  const parsed = [], messages = [], errors = [];
+  for(const f of files){
+    try{ parsed.push(readCsvFile(f.name, await f.arrayBuffer())); }
+    catch(e){ errors.push(`${f.name}: ${e.message}`); }
+  }
+  // まとめて読み込んだ時は、新しい内容が後に反映されるように並べる
+  parsed.sort((a,b) => a.type === 'sales' && b.type === 'sales' ? (a.last - b.last) || (a.rows.length - b.rows.length)
+    : a.type === 'stock' && b.type === 'stock' ? dkey(a.date) - dkey(b.date) : 0);
+
+  let changed = false;
+  for(const p of parsed){
+    if(p.type === 'sales'){
+      const inRange = r => dkey(r) >= p.from && dkey(r) <= p.to;
+      const old = DATA.sales.filter(inRange).length;
+      if(p.rows.length < old && !confirm(`${p.name}\nこの期間の保存データは${old}件ですが、このCSVは${p.rows.length}件です。\n古いCSVではありませんか? このまま置き換えますか?`)){
+        messages.push(`${p.name}: 取り込みを中止しました`); continue;
+      }
+      DATA.sales = DATA.sales.filter(r => !inRange(r)).concat(p.rows).sort((a,b) => dkey(a) - dkey(b));
+      messages.push(`✅ ${p.name}: 売上 ${p.rows.length}件(置き換え前 ${old}件)`);
+    }else{
+      if(DATA.stock && dkey(p.date) < dkey(DATA.stock.date) && !confirm(`${p.name}\n保存中の棚卸(${dstr(DATA.stock.date)})より古い日付です。置き換えますか?`)){
+        messages.push(`${p.name}: 取り込みを中止しました`); continue;
+      }
+      DATA.stock = {date:p.date, rows:p.rows};
+      messages.push(`✅ ${p.name}: 在庫 ${p.rows.length}台(${dstr(p.date)}の棚卸)`);
+    }
+    changed = true;
+  }
+  if(changed){
+    DATA.updatedAt = Date.now();
+    if(!saveData()) errors.push('ブラウザに保存できませんでした。画面を閉じると読み込んだ内容は消えます。');
+    resetState();
+    renderAll();
+  }
+  const st = $('uploadStatus');
+  st.textContent = messages.concat(errors).join('\n');
+  st.className = 'uploadStatus' + (errors.length ? ' err' : '');
+}
+
+/* ドラッグ&ドロップ(ページ全体で受け付ける) */
+let dragDepth = 0;
+const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+window.addEventListener('dragenter', e => { if(!hasFiles(e)) return; e.preventDefault(); dragDepth++; document.body.classList.add('dragging'); $('uploadPanel').open = true; });
+window.addEventListener('dragover', e => { if(hasFiles(e)) e.preventDefault(); });
+window.addEventListener('dragleave', e => { if(!hasFiles(e)) return; if(--dragDepth <= 0){ dragDepth = 0; document.body.classList.remove('dragging'); } });
+window.addEventListener('drop', e => {
+  if(!hasFiles(e)) return;
+  e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging');
+  importFiles([...e.dataTransfer.files]);
+});
+$('dropZone').onclick = () => $('fileInput').click();
+$('fileInput').onchange = e => { importFiles([...e.target.files]); e.target.value = ''; };
+$('clearBtn').onclick = () => {
+  if(!confirm('このブラウザに保存した分析データを消去します。よろしいですか?\n(元のCSVは消えません)')) return;
+  DATA = {sales:[], stock:null, updatedAt:null};
+  try{ localStorage.removeItem(STORE_KEY); }catch(e){}
+  $('uploadStatus').textContent = '';
+  resetState(); renderAll();
+};
+
+function renderDataInfo(){
+  const parts = [];
+  if(DATA.sales.length){
+    parts.push(`売上 ${dstr(DATA.sales[0])}〜${dstr(DATA.sales[DATA.sales.length-1])}(${fmt(DATA.sales.length)}件)`);
+  }
+  if(DATA.stock) parts.push(`在庫 ${dstr(DATA.stock.date)}の棚卸(${DATA.stock.rows.length}台)`);
+  if(DATA.updatedAt) parts.push(`最終取込 ${new Date(DATA.updatedAt).toLocaleString('ja-JP')}`);
+  $('dataInfo').textContent = parts.length ? parts.join(' / ') : 'データはまだありません。';
+  $('clearBtn').hidden = !parts.length;
+}
+
+/* ========== タブ: 売上台数 ========== */
+const GN = ['JU・USS等','業販','解体処分','小売'], GC = ['var(--c1)','var(--c2)','var(--c3)','var(--c4)'];
+const PB = [[0,100,'〜100'],[100,200,'100〜200'],[200,300,'200〜300'],[300,500,'300〜500'],[500,1000,'500〜1,000'],[1000,1e9,'1,000〜']];
+const YB = [[0,2009,'〜2009年'],[2010,2014,'2010〜2014年'],[2015,2019,'2015〜2019年'],[2020,9999,'2020年〜']];
+const KB = [[1,50000,'〜5万km'],[50001,100000,'5〜10万km'],[100001,1e9,'10万km〜'],[0,0,'不明']];
+const bandIdx = (v,B) => B.findIndex(b => v >= b[0] && v <= b[1]);
+
+let R = [], years = [], LY = 0, LM = 0, LD = 0, nameCount = {}, topNames = [];
+let S, cur, pv, pv2, mode = 'm';
+
+function defaultFilters(base){
+  return {base, cmp:true, m1:1, m2:12, g:new Set([0,1,2,3]), c:new Set([0,1]), nw:new Set([0,1]),
+    pb:new Set(), yb:new Set(), kb:new Set(), names:new Set(), q:''};
+}
+function resetState(){
+  R = DATA.sales.map(a => ({y:a[0], m:a[1], d:a[2], g:a[3], c:a[4], n:a[5], ny:a[6], p:a[7], k:a[8], nw:a[9],
+    pb:bandIdx(a[7], PB), yb:a[6] ? bandIdx(a[6], YB) : -1, kb:a[8] ? bandIdx(a[8], KB) : 3}));
+  years = [...new Set(R.map(r => r.y))].sort();
+  const last = DATA.sales[DATA.sales.length-1];
+  [LY, LM, LD] = last ? last : [0,0,0];
+  nameCount = Object.create(null);
+  R.forEach(r => { nameCount[r.n] = (nameCount[r.n] || 0) + 1; });
+  topNames = Object.entries(nameCount).sort((a,b) => b[1]-a[1]).slice(0,30).map(x => x[0]);
+  S = defaultFilters(years[years.length-1] || 0);
+}
+
+function pill(txt, on, fn, color){
+  const e = document.createElement('span');
+  e.className = 'pill' + (on ? ' on' : '');
+  e.innerHTML = (color ? `<span class="dot" style="background:${color}"></span>` : '') + esc(txt);
+  e.onclick = fn;
+  return e;
+}
+function el(tag, props){ return Object.assign(document.createElement(tag), props); }
+function tog(set, v){ set.has(v) ? set.delete(v) : set.add(v); updateSales(); }
+
+function renderFilters(){
+  const fb = $('fbox'); fb.innerHTML = '';
+  const row = label => {
+    const r = el('div', {className:'frow'});
+    r.appendChild(el('label', {className:'t', textContent:label}));
+    fb.appendChild(r); return r;
+  };
+  const label = (r, text) => r.appendChild(el('label', {className:'t', textContent:text}));
+  let r = row('年');
+  const sel = el('select');
+  years.forEach(y => sel.appendChild(el('option', {value:y, textContent:y+'年', selected:y === S.base})));
+  sel.onchange = () => { S.base = Number(sel.value); updateSales(); };
+  r.appendChild(sel);
+  r.appendChild(el('span', {className:'sub', textContent:'を、前年と比べる'}));
+  r.appendChild(pill('同じ日付まで比べる', S.cmp, () => { S.cmp = !S.cmp; updateSales(); }));
+  label(r, '月の範囲');
+  const m1 = el('select'), m2 = el('select');
+  for(let i=1; i<=12; i++){
+    m1.appendChild(el('option', {value:i, textContent:i+'月', selected:S.m1 === i}));
+    m2.appendChild(el('option', {value:i, textContent:i+'月', selected:S.m2 === i}));
+  }
+  m1.onchange = () => { S.m1 = Number(m1.value); if(S.m1 > S.m2) S.m2 = S.m1; updateSales(); };
+  m2.onchange = () => { S.m2 = Number(m2.value); if(S.m2 < S.m1) S.m1 = S.m2; updateSales(); };
+  r.appendChild(m1); r.appendChild(document.createTextNode('〜')); r.appendChild(m2);
+  r = row('区分'); GN.forEach((n,i) => r.appendChild(pill(n, S.g.has(i), () => tog(S.g,i), GC[i])));
+  r = row('販路'); ['直販','業販'].forEach((n,i) => r.appendChild(pill(n, S.c.has(i), () => tog(S.c,i))));
+  label(r, '新中古'); ['中古車','新車'].forEach((n,i) => r.appendChild(pill(n, S.nw.has(i), () => tog(S.nw,i))));
+  r = row('支払総額'); PB.forEach((b,i) => r.appendChild(pill(b[2], S.pb.has(i), () => tog(S.pb,i))));
+  r.appendChild(el('span', {className:'sub', textContent:'(千円。選ばないと全部)'}));
+  r = row('年式'); YB.forEach((b,i) => r.appendChild(pill(b[2], S.yb.has(i), () => tog(S.yb,i))));
+  label(r, '走行距離'); KB.forEach((b,i) => r.appendChild(pill(b[2], S.kb.has(i), () => tog(S.kb,i))));
+  r = row('車名');
+  const q = el('input', {type:'text', placeholder:'車名で探す(例:タント)', value:S.q});
+  q.oninput = () => { S.q = q.value; renderChips(); };
+  r.appendChild(q);
+  const rs = el('button', {className:'btn', textContent:'絞り込みを全部リセット'});
+  rs.onclick = () => { S = defaultFilters(S.base); updateSales(); };
+  r.appendChild(rs);
+  fb.appendChild(el('div', {className:'chips', id:'chips'}));
+  fb.appendChild(el('div', {className:'sub', id:'fsum'}));
+  renderChips();
+}
+function renderChips(){
+  const ch = $('chips'); if(!ch) return;
+  ch.innerHTML = '';
+  const q = nk(S.q);
+  const list = q ? Object.keys(nameCount).filter(n => n.includes(q)).sort((a,b) => nameCount[b]-nameCount[a]).slice(0,40) : topNames;
+  [...new Set([...S.names, ...list])].forEach(n =>
+    ch.appendChild(pill(`${n}(${nameCount[n] || 0})`, S.names.has(n), () => tog(S.names, n))));
+}
+
+function pass(r){
+  return S.g.has(r.g) && S.c.has(r.c) && S.nw.has(r.nw) && (!S.pb.size || S.pb.has(r.pb)) &&
+    (!S.yb.size || S.yb.has(r.yb)) && (!S.kb.size || S.kb.has(r.kb)) && (!S.names.size || S.names.has(r.n));
+}
+function select(){
+  const upTo = r => !(S.cmp && S.base === LY) || r.m < LM || (r.m === LM && r.d <= LD);
+  const f = y => R.filter(r => r.y === y && r.m >= S.m1 && r.m <= S.m2 && pass(r) && upTo(r));
+  cur = f(S.base); pv = f(S.base-1); pv2 = f(S.base-2);
+}
+const byMonth = rows => { const a = Array(12).fill(0); rows.forEach(r => a[r.m-1]++); return a; };
+function delta(a,b){
+  const d = a-b, p = b ? (a/b-1)*100 : null, cls = d > 0 ? 'up' : d < 0 ? 'down' : '';
+  return `<span class="${cls}">${d > 0 ? '+' : ''}${d}${p === null ? '' : ` (${p > 0 ? '+' : ''}${p.toFixed(0)}%)`}</span>`;
+}
+const legendItem = (name,color) => `<span><span class="dot" style="background:${color}"></span>${name}</span>`;
+
+function drawChart(y){
+  const seg = $('seg'); seg.innerHTML = '';
+  [['m','月別の台数'],['c','累計の台数'],['g',`区分別の内訳(${y}年)`]].forEach(([k,t]) => {
+    const b = el('button', {textContent:t, className:mode === k ? 'on' : ''});
+    b.onclick = () => { mode = k; drawChart(y); };
+    seg.appendChild(b);
+  });
+  const months = []; for(let i=S.m1; i<=S.m2; i++) months.push(i);
+  const W=1000, H=300, L=44, Rr=10, Tp=24, B=32, pw=W-L-Rr, ph=H-Tp-B, gw=pw/months.length;
+  const axis = mx => {
+    const step = mx > 60 ? Math.ceil(mx/100)*20 : mx > 20 ? 10 : 5;
+    const top = Math.ceil(mx/step)*step || step;
+    const yy = v => Tp + ph*(1 - v/top);
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="100%">`;
+    for(let t=0; t<=top; t+=step) s += `<line x1="${L}" x2="${W-Rr}" y1="${yy(t)}" y2="${yy(t)}" stroke="var(--border)"/><text x="${L-6}" y="${yy(t)+4}" text-anchor="end">${t}</text>`;
+    months.forEach((m,i) => { s += `<text x="${L+gw*i+gw/2}" y="${H-10}" text-anchor="middle">${m}月</text>`; });
+    return {s, yy};
+  };
+  let svg, lg;
+  if(mode !== 'g'){
+    const sers = [[y+'年', byMonth(cur), 'var(--cur)'], [(y-1)+'年', byMonth(pv), 'var(--prev)']];
+    if(years.includes(y-2)) sers.push([(y-2)+'年', byMonth(pv2), 'var(--prev2)']);
+    const cum = a => { let s = 0; return a.map(v => s += v); };
+    const dat = sers.map(([n,a,c]) => [n, mode === 'c' ? cum(a) : a, c]);
+    const {s, yy} = axis(Math.max(0, ...dat.flatMap(d => months.map(m => d[1][m-1]))));
+    svg = s;
+    if(mode === 'm'){
+      const bw = Math.min(22, gw/(dat.length+1));
+      months.forEach((m,i) => {
+        const cx = L+gw*i+gw/2;
+        dat.forEach(([nm,a,c],k) => {
+          const v = a[m-1], x = cx - dat.length*bw/2 + k*bw;
+          svg += `<rect x="${x}" y="${yy(v)}" width="${bw-2}" height="${yy(0)-yy(v)}" fill="${c}" rx="2"><title>${nm} ${m}月:${v}台</title></rect>`;
+          if(k === 0) svg += `<text class="val" x="${x+bw/2}" y="${yy(v)-4}" text-anchor="middle">${v}</text>`;
+        });
+      });
+    }else{
+      dat.forEach(([nm,a,c],k) => {
+        svg += `<polyline points="${months.map((m,i) => `${L+gw*i+gw/2},${yy(a[m-1])}`).join(' ')}" fill="none" stroke="${c}" stroke-width="${k === 0 ? 3 : 2}"/>`;
+        months.forEach((m,i) => {
+          svg += `<circle cx="${L+gw*i+gw/2}" cy="${yy(a[m-1])}" r="3" fill="${c}"><title>${nm} ${m}月まで:${a[m-1]}台</title></circle>`;
+          if(k === 0) svg += `<text class="val" x="${L+gw*i+gw/2}" y="${yy(a[m-1])-8}" text-anchor="middle">${a[m-1]}</text>`;
+        });
+      });
+    }
+    lg = dat.map(([n,,c]) => legendItem(n,c)).join('');
+  }else{
+    const gm = GN.map((_,g) => byMonth(cur.filter(r => r.g === g)));
+    const {s, yy} = axis(Math.max(0, ...months.map(m => gm.reduce((sum,a) => sum + a[m-1], 0))));
+    svg = s;
+    const bw = Math.min(50, gw*0.6);
+    months.forEach((m,i) => {
+      const x = L+gw*i+(gw-bw)/2; let acc = 0;
+      GN.forEach((_,g) => {
+        const v = gm[g][m-1]; if(!v) return;
+        svg += `<rect x="${x}" y="${yy(acc+v)}" width="${bw}" height="${yy(acc)-yy(acc+v)}" fill="${GC[g]}"><title>${m}月 ${GN[g]}:${v}台</title></rect>`;
+        acc += v;
+      });
+      svg += `<text class="val" x="${x+bw/2}" y="${yy(acc)-5}" text-anchor="middle">${acc}</text>`;
+    });
+    lg = GN.map((n,i) => legendItem(n,GC[i])).join('');
+  }
+  $('chart').innerHTML = svg + '</svg>';
+  $('lg').innerHTML = lg;
+}
+
+function drawSales(){
+  const y = S.base, n = cur.length, n1 = pv.length, n2 = pv2.length, hasP2 = years.includes(y-2);
+  $('src').textContent = `出典:車両売上一覧/売上計上日付基準/最新データ ${LY}年${LM}月${LD}日まで/全${fmt(R.length)}件`;
+  $('fsum').textContent = `いまの絞り込み:${y}年 ${n}台/${y-1}年 ${n1}台` +
+    (S.cmp && y === LY ? `(${LM}月${LD}日まで同じ日付で比較)` : '') + `/月 ${S.m1}〜${S.m2}月`;
+  $('cards').innerHTML = [[`${y}年の台数`, `${n}<small> 台</small>`], [`${y-1}年(前年)`, `${n1}<small> 台</small>`],
+    ['前年との差', delta(n,n1)], [`前々年(${y-2}年)`, hasP2 ? `${n2}<small> 台</small>` : '−']]
+    .map(([k,v]) => `<div class="card"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+  drawChart(y);
+
+  const cm = byMonth(cur), pm = byMonth(pv), p2m = byMonth(pv2);
+  let t = `<tr><th>月</th>${hasP2 ? `<th>${y-2}年</th>` : ''}<th>${y-1}年</th><th>${y}年</th><th>前年との差(前年比)</th><th>累計 ${y}年</th><th>累計 ${y-1}年</th><th>累計の差</th></tr>`;
+  let c1 = 0, c0 = 0;
+  for(let m=S.m1; m<=S.m2; m++){
+    c1 += cm[m-1]; c0 += pm[m-1];
+    t += `<tr><td>${m}月</td>${hasP2 ? `<td>${p2m[m-1]}</td>` : ''}<td>${pm[m-1]}</td><td><b>${cm[m-1]}</b></td><td>${(S.cmp && y === LY && m > LM) ? '−' : delta(cm[m-1], pm[m-1])}</td><td>${c1}</td><td>${c0}</td><td>${delta(c1,c0)}</td></tr>`;
+  }
+  t += `<tr class="tot"><td>合計</td>${hasP2 ? `<td>${n2}</td>` : ''}<td>${n1}</td><td>${n}</td><td>${delta(n,n1)}</td><td>${n}</td><td>${n1}</td><td>${delta(n,n1)}</td></tr>`;
+  $('mtbl').innerHTML = t;
+
+  const gc = rows => GN.map((_,g) => rows.filter(r => r.g === g).length);
+  const a = gc(cur), b = gc(pv), c = gc(pv2);
+  let gt = `<tr><th>区分</th>${hasP2 ? `<th>${y-2}年</th>` : ''}<th>${y-1}年</th><th>${y}年</th><th>前年との差(前年比)</th><th>${y}年の割合</th></tr>`;
+  GN.forEach((nm,g) => {
+    gt += `<tr><td>${legendItem(nm, GC[g])}</td>${hasP2 ? `<td>${c[g]}</td>` : ''}<td>${b[g]}</td><td><b>${a[g]}</b></td><td>${delta(a[g],b[g])}</td><td>${n ? (a[g]/n*100).toFixed(0) : 0}%</td></tr>`;
+  });
+  gt += `<tr class="tot"><td>合計</td>${hasP2 ? `<td>${n2}</td>` : ''}<td>${n1}</td><td>${n}</td><td>${delta(n,n1)}</td><td>${n ? 100 : 0}%</td></tr>`;
+  $('gtbl').innerHTML = gt;
+
+  const cnt = rows => { const o = Object.create(null); rows.forEach(r => { o[r.n] = (o[r.n] || 0) + 1; }); return o; };
+  const co = cnt(cur), po = cnt(pv);
+  const keys = [...new Set([...Object.keys(co), ...Object.keys(po)])]
+    .sort((x,z) => (co[z] || 0) - (co[x] || 0) || (po[z] || 0) - (po[x] || 0)).slice(0,15);
+  const mxn = Math.max(1, ...keys.map(k => Math.max(co[k] || 0, po[k] || 0)));
+  $('names').innerHTML = `<div class="legend">${legendItem(y+'年','var(--cur)')}${legendItem((y-1)+'年','var(--prev)')}</div>` +
+    (keys.length ? keys.map(k => hbar(esc(k), co[k] || 0, po[k] || 0, mxn)).join('') : '<div class="sub">該当なし</div>');
+
+  const band = (id,B,f) => {
+    const a = B.map((_,i) => cur.filter(r => f(r) === i).length), b = B.map((_,i) => pv.filter(r => f(r) === i).length);
+    const m = Math.max(1, ...a, ...b);
+    $(id).innerHTML = B.map((x,i) => hbar(x[2], a[i], b[i], m)).join('');
+  };
+  band('bp', PB, r => r.pb); band('by', YB, r => r.yb); band('bk', KB, r => r.kb);
+}
+function hbar(label, a, b, max){
+  return `<div class="hb"><div>${label}</div><div class="tr"><div class="b1" style="width:${a/max*100}%"></div><div class="b2" style="width:${b/max*100}%"></div></div><div class="n">${a}台 / 前年${b}台</div></div>`;
+}
+
+function drawStock(){
+  if(!DATA.stock){ $('stock').innerHTML = '<div class="sub">車両棚卸一覧のCSVを読み込むと、ここに表示されます。</div>'; return; }
+  const st = DATA.stock.rows.filter(s => !S.names.size || S.names.has(s[1]));
+  const d = DATA.stock.date;
+  const AB = [[-1e9,30,'〜30日'],[31,60,'31〜60日'],[61,90,'61〜90日'],[91,180,'91〜180日'],[181,365,'181〜365日'],[366,730,'1〜2年'],[731,1e9,'2年超']];
+  const ac = AB.map(b => st.filter(s => s[0] >= b[0] && s[0] <= b[1]).length);
+  const mx = Math.max(1, ...ac);
+  const count = i => { const o = Object.create(null); st.forEach(s => { o[s[i]] = (o[s[i]] || 0) + 1; }); return Object.entries(o).sort((a,b) => b[1]-a[1]); };
+  const median = st.length ? st.map(s => s[0]).sort((a,b) => a-b)[Math.floor(st.length/2)] : 0;
+  const list = entries => entries.map(([k,v]) => `<div>${esc(k)}:${v}台</div>`).join('');
+  $('stock').innerHTML =
+    `<div class="sub">${d[0]}年${d[1]}月${d[2]}日の棚卸/在庫 <b>${st.length}台</b>、在庫金額 <b>${fmt(st.reduce((s,x) => s + x[4], 0))}千円</b>、仕入からの日数の中央値 ${median}日</div>` +
+    `<div class="cols" style="margin-top:8px"><div>${AB.map((b,i) => `<div class="hb"><div>${b[2]}</div><div class="tr"><div class="b1" style="width:${ac[i]/mx*100}%"></div></div><div class="n">${ac[i]}台</div></div>`).join('')}</div>` +
+    `<div><div class="sub">仕入先</div>${list(count(2))}<div class="sub" style="margin-top:8px">車名の多い順</div>${list(count(1).slice(0,8))}</div></div>`;
+}
+
+function updateSales(){
+  const has = R.length > 0;
+  $('salesEmpty').hidden = has;
+  $('salesBody').hidden = !has;
+  if(has){ renderFilters(); select(); drawSales(); }
+  drawStock();
+}
+
+/* ========== タブ ==========
+   分析ページを増やすときは、<section id="tab-xxx"> を追加して、ここに1行足す。 */
+const TABS = [
+  {id:'sales', label:'売上台数', render:updateSales},
+];
+let currentTab = TABS.find(t => '#'+t.id === location.hash) || TABS[0];
+
+function showTab(){
+  $('tabs').innerHTML = '';
+  TABS.forEach(t => {
+    $('tab-'+t.id).hidden = t !== currentTab;
+    const b = el('button', {textContent:t.label, className:t === currentTab ? 'on' : ''});
+    b.onclick = () => { currentTab = t; history.replaceState(null, '', '#'+t.id); showTab(); };
+    $('tabs').appendChild(b);
+  });
+  currentTab.render();
+}
+function renderAll(){ renderDataInfo(); showTab(); }
+
+resetState();
+$('uploadPanel').open = !DATA.sales.length && !DATA.stock;
+renderAll();
+</script>
+</body>
+</html>
