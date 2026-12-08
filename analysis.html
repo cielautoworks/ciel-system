@@ -103,10 +103,38 @@ td a{color:var(--sky);}
 .mini{display:inline-flex;gap:1px;width:140px;height:9px;vertical-align:middle;}
 .mini i{display:block;height:100%;border-radius:2px;}
 .note li{margin:3px 0;}
-@media (max-width:640px){
-  header,.wrap{padding-left:16px;padding-right:16px;}
-  .hb{grid-template-columns:90px 1fr 120px;}
+.filterToggle{display:none;}
+@media (pointer:coarse){ select,input[type=text]{font-size:16px;} .pill{padding:5px 12px;} }
+/* ===== 狭い画面(スマホ) ===== */
+@media (max-width:760px){
+  header{padding:12px 14px;}
+  header p{display:none;}
+  .headerBtn{padding:5px 12px;}
+  .wrap{padding:12px 10px 40px;}
+  .tabs button{flex:1;padding:10px 4px;}
+  h2{font-size:15px;margin:20px 0 8px;}
+  .panel{padding:10px;}
+  .cards{grid-template-columns:1fr 1fr;gap:8px;}
+  .card{padding:8px 10px;}
+  .card .v{font-size:20px;}
+  .filterToggle{display:block;width:100%;margin-top:8px;padding:9px;}
+  .filterBox:not(.open){display:none;}
+  .frow>label.t{width:100%;margin-bottom:-4px;}
   .cols{grid-template-columns:1fr;}
+  .hb,.cols .hb{grid-template-columns:76px 1fr 96px;gap:6px;font-size:11.5px;}
+  .seg button{padding:7px 14px;}
+  /* 表は1行を1枚のカードにする(見出しは各項目の上に出す) */
+  table,tbody{display:block;min-width:0;width:100%;}
+  tr{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 8px;padding:8px 6px;border-bottom:1px solid var(--border);}
+  tr:first-child{display:none;}
+  tr.tot{border-top:2px solid var(--border);}
+  tr.own{background:rgba(217,122,154,0.18);}
+  tr.own td{background:none;}
+  td,tr.tot td{border:0;padding:0;text-align:left;white-space:normal;min-width:0;}
+  td:first-child,td.wide{grid-column:1 / -1;font-weight:700;}
+  td[data-label]:not(:first-child):not(.wide)::before{content:attr(data-label);display:block;font-size:10.5px;font-weight:400;color:var(--text-sub);}
+  td.grade{max-width:none;}
+  td .mini,td.wide .mini{width:100% !important;}
 }
 
 .settingsOverlay{position:fixed;inset:0;background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;z-index:100;}
@@ -121,7 +149,7 @@ td a{color:var(--sky);}
 <header>
 <div class="header-row">
   <div>
-    <h1>分析 <span style="font-size:12px;font-weight:400;opacity:.75;">v1.01</span></h1>
+    <h1>分析 <span style="font-size:12px;font-weight:400;opacity:.75;">v1.02</span></h1>
     <p>CSVを読み込んで集計します。　※データはこのパソコンのブラウザ内にだけ保存されます(ネットには送りません)</p>
   </div>
   <div style="display:flex;gap:8px;flex-shrink:0;">
@@ -157,7 +185,8 @@ td a{color:var(--sky);}
   <div class="panel empty" id="salesEmpty">車両売上一覧のCSVを読み込むと、ここに表示されます。</div>
   <div id="salesBody">
     <div class="sub" id="src"></div>
-    <div class="panel" id="fbox" style="margin-top:8px;"></div>
+    <button class="btn filterToggle" data-target="fbox">絞り込み ▾</button>
+    <div class="panel filterBox" id="fbox" style="margin-top:8px;"></div>
     <div class="cards" id="cards"></div>
     <h2>月別の台数と昨対</h2>
     <div class="seg" id="seg"></div>
@@ -191,7 +220,8 @@ td a{color:var(--sky);}
   <div class="panel empty" id="marketEmpty">カーセンサーの vehicle_history.csv を読み込むと、ここに表示されます。</div>
   <div id="marketBody">
     <div class="sub" id="mkSrc"></div>
-    <div class="panel" id="mkFilter" style="margin-top:8px;"></div>
+    <button class="btn filterToggle" data-target="mkFilter">絞り込み ▾</button>
+    <div class="panel filterBox" id="mkFilter" style="margin-top:8px;"></div>
     <h2>市場全体</h2>
     <div class="cards" id="mkCards" style="margin-top:0;"></div>
     <h2>自社(シエル)</h2>
@@ -565,14 +595,15 @@ function drawChart(y){
     s.v = months.map(m => byGroup(s.rows.filter(r => mode === 'c' ? r.m <= m : r.m === m)));
     s.t = s.v.map(a => a[0]+a[1]+a[2]+a[3]);
   });
-  const W=1000, H=320, L=44, Rr=10, Tp=24, B=48, pw=W-L-Rr, ph=H-Tp-B, gw=pw/months.length;
+  const sm = NARROW.matches;
+  const W=sm?380:1000, H=sm?290:320, L=sm?28:44, Rr=sm?4:10, Tp=24, B=48, pw=W-L-Rr, ph=H-Tp-B, gw=pw/months.length;
   const mx = Math.max(0, ...sers.flatMap(s => s.t));
   const step = mx > 60 ? Math.ceil(mx/100)*20 : mx > 20 ? 10 : 5;
   const top = Math.ceil(mx/step)*step || step;
   const yy = v => Tp + ph*(1 - v/top);
-  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:640px">`;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%">`;
   for(let t=0; t<=top; t+=step) svg += `<line x1="${L}" x2="${W-Rr}" y1="${yy(t)}" y2="${yy(t)}" stroke="var(--border)"/><text x="${L-6}" y="${yy(t)+4}" text-anchor="end">${t}</text>`;
-  const bw = Math.min(30, gw*0.84/sers.length);
+  const bw = Math.min(30, gw*(sm?0.94:0.84)/sers.length);
   months.forEach((m,i) => {
     const cx = L+gw*i+gw/2;
     svg += `<text x="${cx}" y="${H-8}" text-anchor="middle">${m}月</text>`;
@@ -582,7 +613,7 @@ function drawChart(y){
       STACK.forEach(g => {
         const v = s.v[i][g]; if(!v) return;
         const h = yy(acc) - yy(acc+v);
-        svg += `<rect x="${x+1}" y="${yy(acc+v)}" width="${bw-2}" height="${Math.max(1, h-1)}" fill="${GC[g]}" fill-opacity="${s.op}"><title>${s.year}年 ${m}月${mode === 'c' ? 'まで' : ''} ${GN[g]}:${v}台(計${s.t[i]}台)</title></rect>`;
+        svg += `<rect x="${x+1}" y="${yy(acc+v)}" width="${Math.max(2, bw-(sm?1:2))}" height="${Math.max(1, h-1)}" fill="${GC[g]}" fill-opacity="${s.op}"><title>${s.year}年 ${m}月${mode === 'c' ? 'まで' : ''} ${GN[g]}:${v}台(計${s.t[i]}台)</title></rect>`;
         acc += v;
       });
       if(gw >= 60) svg += `<text x="${x+bw/2}" y="${H-26}" text-anchor="middle" style="font-size:9px">${String(s.year).slice(2)}</text>`;
@@ -671,6 +702,7 @@ function updateSales(){
   $('salesBody').hidden = !has;
   if(has){ renderFilters(); select(); drawSales(); }
   drawStock();
+  labelTables();
 }
 
 /* ========== タブ: カーセンサー市場 ==========
@@ -828,6 +860,7 @@ function updateMarket(){
   let html = ranking.slice(0,20).map(shopRow).join('');
   if(rank >= 20) html += shopRow(ranking[rank], rank);
   $('mkShop').innerHTML = `<tr><th>順位</th><th class="l">店舗</th><th>掲載</th><th>成約</th><th>掲載中</th><th>回転率</th><th>平均成約日数</th></tr>` + html;
+  labelTables();
 }
 
 /* 取得を始めた最初の1週間は、元から載っていた車がまとめて「新着」になるので、グラフに含めない */
@@ -840,20 +873,22 @@ function drawWeeks(rows, asOf, start){
     if(r[MK.SOLD]) put(r[MK.LAST], 1);
   });
   const names = ['新着','成約'], colors = ['var(--g-aa)','var(--g-retail)'];
-  const W=1000, H=280, L=48, Rr=10, Tp=16, B=28, pw=W-L-Rr, ph=H-Tp-B, gw=pw/n;
+  const sm = NARROW.matches;
+  const W=sm?380:1000, H=280, L=sm?36:48, Rr=sm?12:10, Tp=16, B=28, pw=W-L-Rr, ph=H-Tp-B, gw=pw/n;
+  const every = sm ? 5 : n <= 13 ? 1 : 2;
   const mx = Math.max(1, ...weeks.flatMap(w => w.v));
   const mag = Math.pow(10, Math.floor(Math.log10(mx)));
   const step = Math.max(1, mx/mag > 5 ? mag*2 : mx/mag > 2 ? mag : mag/2);
   const top = Math.ceil(mx/step)*step;
   const yy = v => Tp + ph*(1 - v/top);
-  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:640px">`;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%">`;
   for(let t=0; t<=top; t+=step) svg += `<line x1="${L}" x2="${W-Rr}" y1="${yy(t)}" y2="${yy(t)}" stroke="var(--border)"/><text x="${L-6}" y="${yy(t)+4}" text-anchor="end">${fmt(t)}</text>`;
   const bw = Math.min(18, gw*0.4);
   weeks.forEach((w,i) => {
     const cx = L + gw*i + gw/2, d = new Date(w.end*86400000), label = `${d.getUTCMonth()+1}/${d.getUTCDate()}`;
-    if(n <= 13 || (n-1-i) % 2 === 0) svg += `<text x="${cx}" y="${H-8}" text-anchor="middle">${label}</text>`;
+    if((n-1-i) % every === 0) svg += `<text x="${cx}" y="${H-8}" text-anchor="middle">${label}</text>`;
     w.v.forEach((v,k) => {
-      svg += `<rect x="${cx + (k ? 1 : -bw-1)}" y="${yy(v)}" width="${bw}" height="${yy(0)-yy(v)}" fill="${colors[k]}" rx="2"><title>${label}までの1週間 ${names[k]}:${v}台</title></rect>`;
+      svg += `<rect x="${cx + (k ? 0.5 : -bw-0.5)}" y="${yy(v)}" width="${bw}" height="${yy(0)-yy(v)}" fill="${colors[k]}" rx="2"><title>${label}までの1週間 ${names[k]}:${v}台</title></rect>`;
     });
   });
   $('mkWeek').innerHTML = svg + '</svg>';
@@ -880,6 +915,23 @@ function drawOwn(ownShop){
     }).join('') : '<tr><td colspan="10">掲載中の車はありません</td></tr>');
 }
 
+/* ========== 狭い画面 ========== */
+const NARROW = window.matchMedia('(max-width:760px)');
+function labelTables(){
+  document.querySelectorAll('table').forEach(t => {
+    const rows = t.querySelectorAll('tr');
+    if(!rows.length) return;
+    const heads = [...rows[0].children].map(c => c.textContent.trim());
+    rows.forEach((r,i) => { if(i) [...r.children].forEach((td,k) => {
+      td.setAttribute('data-label', heads[k] || '');
+      if(td.classList.contains('grade') || td.querySelector('.mini')) td.classList.add('wide');
+    }); });
+  });
+}
+document.querySelectorAll('.filterToggle').forEach(b => {
+  b.onclick = () => { const open = $(b.dataset.target).classList.toggle('open'); b.textContent = open ? '絞り込みを閉じる ▴' : '絞り込み ▾'; };
+});
+
 /* ========== タブ ==========
    分析ページを増やすときは、<section id="tab-xxx"> を追加して、ここに1行足す。 */
 const TABS = [
@@ -899,6 +951,7 @@ function showTab(){
   currentTab.render();
 }
 function renderAll(){ renderDataInfo(); showTab(); }
+NARROW.addEventListener('change', () => showTab());
 
 resetState();
 renderAll();
