@@ -39,16 +39,16 @@ const firebaseConfig = {
 
 | ノード | 主な書き込み元 | その他の書き込み(実態) | 読取専用で参照するツール | 内容 |
 |---|---|---|---|---|
-| `stock/{id}` | car-app | ハブ・pricing.html(棚卸CSVで未登録車を新規登録。登録済みの車は、確認画面で承認した項目に限り `color, name, year, shaken, sup, date` を項目単位で更新。`vin, price, total` とcar-app専用項目は書かない) | ads.html(在庫一覧。v1.33〜)、ju-history.html、pricetag.html、flyer.html(掲載車両の選択) | 在庫車両。フィールド例: `id, vin, name, color, year, shaken, sup, date, price, total, regNo, status1, status2, memo`。car-appはこのほか `cleaned, photographed, maintained, needsParts, isLoaner, addedAt, displayNote, deliveryClean, deliveryMaint, docDone` も持つ |
+| `stock/{id}` | car-app | ハブ(棚卸CSVで未登録車を新規登録。登録済みの車は、確認画面で承認した項目に限り `color, name, year, shaken, sup, date, price, total` を項目単位で更新。空欄・0円では上書きしない。`vin` とcar-app専用項目は書かない) | ads.html(在庫一覧。v1.33〜)、ju-history.html、pricetag.html、flyer.html(掲載車両の選択) | 在庫車両。フィールド例: `id, vin, name, color, year, shaken, sup, date, price, total, regNo, status1, status2, memo`。car-appはこのほか `cleaned, photographed, maintained, needsParts, isLoaner, addedAt, displayNote, deliveryClean, deliveryMaint, docDone` も持つ |
 | `stockArchive/{id}` | car-app | - | ハブ、ju-history.html、pricing.html | 納車済みアーカイブ(stockと同形式＋`archivedAt`) |
 | `cars/{id}` | car-app | - | - | 代車・レンタカー。`stockId`経由でstockを都度参照(vin・colorは持たない) |
 | `juHistory/{normVin}/{source_kai_shuppinNo}` | ju-history.html | pricing.html(精算書CSV取込) | ハブ、pricing.html | オークション出品・落札履歴。フィールド例: `source, kai, date, shuppinNo, carName, grade, nendo, category('shuppin'|'rakusatsu'), status, pref, sharyDai, recycle, shuppinRyo, seiyakuRyo, rakusatsuRyo, jizei, maxBid` |
 | `adsData/{carsensor,goonet,quicknetwork,autoserver,jutentori}` | ads.html | - | pricetag.html(carsensor, goonet)、flyer.html(carsensor, goonet) | 各広告サイトの掲載データ(ads.html v1.39〜、carsensor の各行に修復歴照合用の年式(西暦)と色も保存) |
-| `adsData/tanaoroshi/{normVin}` | ads.html | car-app・ハブ・pricing.html(CSV取込時に未登録分を追加。ハブ・pricing.htmlは登録済みの車の `car_name, color, shaken, shiire_date` も、確認画面で承認した項目に限り項目単位で更新) | ju-history.html、pricing.html | 棚卸CSV由来データ(`car_name, color, shaken, shiire_date`) |
+| `adsData/tanaoroshi/{normVin}` | ハブ(棚卸CSV取込。未登録分を追加し、登録済みの車は確認画面で承認した項目に限り項目単位で更新) | - | ads.html、ju-history.html、pricing.html | 棚卸CSV由来データ(`car_name, color, shaken, shiire_date`) |
 | `adsData/lastUpdated, noGyohanVins, manualShufuku, excludedVins` | ads.html | - | pricetag.html(manualShufuku)、flyer.html(manualShufuku) | 更新日時・業販除外フラグ・修復歴手動設定・掲載対象外の車両(`excludedVins/{正式VIN}=true`。ads.html v1.34〜。キーはcanonicalVinMapの正式VIN。他ツールは現時点で未使用) |
-| `adsData/aaPhotoCounts` | ads.html | car-app・ハブ・pricing.html・pricetag.html(いずれも全体を上書き) | ju-history.html | AA画像枚数 |
+| `adsData/aaPhotoCounts` | ads.html | car-app・ハブ・pricing.html・pricetag.html(ads.html v1.40・pricing.html v1.22 は車両1件分だけ更新。ads.htmlの「AA枚数の再集計」と、ハブ・car-app・pricetag.htmlは全体を上書き) | ju-history.html | AA画像枚数 |
 | `aaPhotos/{VIN}` | ads.html | car-app・ハブ・pricing.html・pricetag.html | ju-history.html | AA出品票画像(`img1, img2`)。通信量対策で一覧データとは別パスに保存し、モーダルを開いた時だけ取得する |
-| `pricingData/{normVin}` | pricing.html | ハブ(`manualCost`) | ads.html(`retailTarget`、`body`、`as`。総額・業販価格を価格ずれの基準に使用)、pricetag.html(`body`)、flyer.html(`body`。支払総額=body+10万円)、ハブ | 車体価格(`body`)・`extraCost, as, marginTotal, marginWholesale, retailTarget, manualCost, manualRecycle, updatedAt` |
+| `pricingData/{normVin}` | pricing.html(v1.22〜、編集した項目だけを項目単位で更新) | ハブ(`manualCost`。棚卸CSVの税抜仕入金額を1台ずつ承認して書く。空欄・0円・落札記録ありの車は書かない) | ads.html(`retailTarget`、`body`、`as`。総額・業販価格を価格ずれの基準に使用)、pricetag.html(`body`)、flyer.html(`body`。支払総額=body+10万円)、ハブ | 車体価格(`body`)・`extraCost, as, marginTotal, marginWholesale, retailTarget, manualCost, manualRecycle, updatedAt` |
 | `priceTagTemplates/{templateId}` | pricetag.html | - | - | 価格表テンプレート設定 |
 | `priceTagData/{vin}/manual/{field}`, `printTarget`, `templateId`, `lastPrintedAt`, `lastPrintedPrice` | pricetag.html | - | - | 一覧の個別編集値・印刷対象・使用テンプレート・最終印刷日時と価格 |
 | `flyerLayouts/{layoutId}` | flyer.html | - | - | チラシのレイアウト(配置・サイズ・番号・コマデザイン等の小さなJSON。画像なし)。キーは各レイアウトのID(英数字)で、数は可変。削除したレイアウトは `{deleted:true, ua}` の目印を残す(他のパソコンへ削除を伝えるため)。各レイアウトJSONに、選択した車台番号(normVin)の配列 `cars`(掲載順)を含む。変更の0.5秒後に自動保存 |
@@ -57,18 +57,18 @@ const firebaseConfig = {
 | `flyerCarPhotos/{normVin}` | flyer.html | - | - | チラシ用の背景透過車両画像(1台1枚)。`{name, data:Base64(WebP/PNG・縮小済み), ua}`。AA画像(`aaPhotos`)とは別物 |
 | `flyerCarPhotoIndex/{normVin}` | flyer.html | - | - | `flyerCarPhotos` に画像があるかの目印 `{ua}`(一覧表示用に軽く読むため) |
 | `carsensorRestoration` | カーセンサーのスクレイピング(python フォルダの carsensor 系スクリプト。carsensor_daily.bat から毎朝実行。このリポジトリの外) | - | ads.html | カーセンサー掲載中の自社車両の修復歴。`{updatedAt, items:{<URLの物件ID>:{total(支払総額・円), year, mileage(km), color, restoration('あり'\|'なし'), url, fetchedAt}}}`。毎朝、自社分だけでノード全体を置き換える(書き込み元はスクレイピングのみ)。値の形式: updatedAt・fetchedAt はミリ秒の数値。total は円の整数(84.8万円→848000、四捨五入で誤差を避ける)。mileage は km の整数(13.9万km→139000)で、取れない場合は 0 にせず null か省略。year は西暦4桁の文字列。color はページ表記のまま(全角可)、空欄なら空文字。ads.html は総額・走行距離を1,000単位に丸めて照合する。車台番号を持たないため、ads.html は 支払総額・年式・走行距離・色 の4項目でカーセンサーの行と突き合わせ、修復歴の「候補」として表示する(優先順位: 手動設定 > グーネット > このノード。manualShufuku へ自動で書き込まない) |
-| `newsLog` | car-app | ハブ・pricing.html(新規登録の通知) | - | 変更履歴(car-appが3ヶ月より古いものを自動削除) |
+| `newsLog` | car-app | ハブ(棚卸CSVでの新規登録の通知) | - | 変更履歴(car-appが3ヶ月より古いものを自動削除) |
 | `inspections`, `inspectionPhotos`, `loanHistories` | car-app | - | - | car-app専用(点検シート・貸出履歴) |
 | `listings`, `listingPhotos` | (廃止) | - | car-app(読取・削除のみ) | v1.90で廃止した旧方式の残り |
 
 **既知の課題(2026-10-16調査。対応方針は未決定)**
 - `adsData/aaPhotoCounts` を複数ツールが全体上書きしており、同時に使うと他ツールの更新分が消えるおそれがある。ads.htmlの「データ更新」は `adsData` 全体を丸ごと上書きする。
 - `aaPhotos` のキーがツールによって違う(car-app: 生のVIN、ads.html: canonicalVinMapの正式番号、その他: normVin)。
-- ハブとpricing.htmlは、棚卸CSVから `stock` に新規登録する時にVINを正規化して保存している(3章の「生の表記のまま」と異なる)。
+- ハブは、棚卸CSVから `stock` に新規登録する時にVINを正規化して保存している(3章の「生の表記のまま」と異なる)。
 
-**棚卸CSVの取込はハブに一本化する(2026-12-07決定・移行中)**
+**棚卸CSVの取込はハブに一本化する(2026-12-07決定。2026-12-08 ハブv1.10・pricing.html v1.22・ads.html v1.40・car-app v1.99 で移行済み)**
 
-取込場所によって価格が入らない・車名の表記が違うなど結果がばらついていたため、棚卸CSV(車両棚卸一覧)の取込はハブ(index.html)だけで行う。移行が終わったら、上の表の `stock`・`adsData/tanaoroshi`・`pricingData`・`newsLog` の行もこの内容に合わせて書き換える。
+取込場所によって価格が入らない・車名の表記が違うなど結果がばらついていたため、棚卸CSV(車両棚卸一覧)の取込はハブ(index.html)だけで行う。
 - **ハブ**: 1回の取込で次をまとめて行う。文字コードは自動判定(BOM付きUTF-8・BOMなしUTF-8・Shift-JIS)。見出し行は「車台番号」と「車名」を含む行で探す。
   - 未登録車の新規登録: `stock`(`price`=仕入金額列、`total`=合計列もそのまま入れる)、`adsData/tanaoroshi`、`newsLog`。
   - 登録済みの車の更新: `stock` の `color, name, year, shaken, sup, date, price, total` と tanaoroshi の4項目を、差分の確認画面で承認した項目だけ項目単位で更新する。**CSVの値が空欄・0円の項目では既存値を上書きしない。**
@@ -122,7 +122,7 @@ function normVin(v){ return (v||'').replace(/\s+/g,'').toUpperCase(); }
 | `pricing.html` | `cielautoworks/ciel-system` | `pricing.html` |
 | `pricetag.html` | `cielautoworks/ciel-system` | `pricetag.html`(2026-10-16にGitHub上の存在を確認済み) |
 | `flyer.html` | `cielautoworks/ciel-system` | `flyer.html`(チラシ作成。2026-10-20新規。ハブにリンクあり) |
-| `analysis.html` | `cielautoworks/ciel-system` | `analysis.html`(分析。2026-12-07新規。ハブに「分析」リンク。当面は既存ノードの読み取りのみ) |
+| `analysis.html` | `cielautoworks/ciel-system` | `analysis.html`(分析。2026-12-08 v1.00。ハブに「分析」リンク。売上台数ダッシュボード: 売上・棚卸のCSVをブラウザ内で集計し、結果はそのブラウザの localStorage にだけ保存。Firebaseは読み書きしない) |
 
 既知の未対応事項: `ciel-system`リポジトリ内に、正しい`ju-history.html`とは別にハイフンなしの`juhistory.html`という重複ファイルが存在する(過去のリネームミスの残骸)。削除は破壊的操作のため未実施。
 
