@@ -149,8 +149,8 @@ td a{color:var(--sky);}
 <header>
 <div class="header-row">
   <div>
-    <h1>分析 <span style="font-size:12px;font-weight:400;opacity:.75;">v1.02</span></h1>
-    <p>CSVを読み込んで集計します。　※データはこのパソコンのブラウザ内にだけ保存されます(ネットには送りません)</p>
+    <h1>分析 <span style="font-size:12px;font-weight:400;opacity:.75;">v1.03</span></h1>
+    <p>CSVを読み込んで集計します。　※売上と在庫はFirebaseで共有されます(カーセンサーは読み込んだ端末内だけ)</p>
   </div>
   <div style="display:flex;gap:8px;flex-shrink:0;">
     <a class="headerBtn" href="./index.html">🏠 一覧へ</a>
@@ -171,12 +171,12 @@ td a{color:var(--sky);}
 
 <details class="uploadPanel" id="uploadPanel">
   <summary>📂 CSVを読み込んで最新の情報に更新</summary>
-  <p class="sub" style="margin:10px 0 0;">「車両売上一覧」「車両棚卸一覧」と、カーセンサーの「vehicle_history.csv」を、このページのどこにでもドラッグ&amp;ドロップできます(複数まとめて可)。売上一覧は、CSVの「売上日付範囲」の分だけを置き換えます(それ以外の期間は残ります)。棚卸一覧は、まるごと置き換えます。最初の1回は、前年・前々年の売上一覧も読み込んでください。vehicle_history.csv は document\carsensor\output にあり、まるごと置き換えます。ここで読み込んでも在庫の登録はしません(登録はハブで行います)。</p>
+  <p class="sub" style="margin:10px 0 0;">「車両売上一覧」「車両棚卸一覧」と、カーセンサーの「vehicle_history.csv」を、このページのどこにでもドラッグ&amp;ドロップできます(複数まとめて可)。売上一覧は、CSVの「売上日付範囲」の分だけを置き換えます(それ以外の期間は残ります)。棚卸一覧は、まるごと置き換えます。最初の1回は、前年・前々年の売上一覧も読み込んでください。vehicle_history.csv は document\carsensor\output にあり、まるごと置き換えます。ここで読み込んでも在庫の登録はしません(登録はハブで行います)。売上と在庫は、読み込むと自動で保存され、他の端末でも表示されます。</p>
   <div class="dropZone" id="dropZone">📥 CSVをドラッグ&amp;ドロップ、またはクリックして選択</div>
   <input type="file" id="fileInput" accept=".csv" multiple hidden>
 </details>
 <div class="uploadStatus" id="uploadStatus"></div>
-<div class="dataInfo"><span id="dataInfo"></span><button class="btn" id="clearBtn" hidden>保存データを消去</button></div>
+<div class="dataInfo"><span id="dataInfo"></span><button class="btn" id="clearBtn" hidden>この端末のデータを消去</button></div>
 
 <nav class="tabs" id="tabs"></nav>
 
@@ -211,7 +211,7 @@ td a{color:var(--sky);}
     <li><b>区分</b>:請求先で分けています。「JU・USS等」=新潟県中古自動車販売商工組合(JU)とUSS。「業販」=そのほかの業者向け。「解体処分」=エコリサイクル・部品取車廃棄。「小売」=上記以外。<b>販路</b>の「直販/業販」は、整備販売ソフトの販売区分です。</li>
     <li>車両売上一覧には原価が入っていないため、粗利は出していません。価格帯は、お客様の支払総額(千円)です。</li>
     <li>絞り込み(区分・販路・車名・価格帯・年式・走行距離・新中古・月)は、売上の表とグラフに反映されます。在庫には車名の絞り込みだけ反映します。走行距離は、入力のない車を「不明」としています。</li>
-    <li>お客様の名前・住所・連絡先は保存しません(区分けに使うだけです)。</li>
+    <li>お客様の名前・住所・連絡先、車台番号、登録番号は保存しません(名前は区分けに使うだけです)。</li>
   </ul></div>
 </section>
 
@@ -282,6 +282,112 @@ try{
 function saveData(){
   try{ localStorage.setItem(STORE_KEY, JSON.stringify(DATA)); return true; }
   catch(e){ return false; }
+}
+
+/* ========== Firebaseで共有(売上と在庫だけ) ==========
+   書き込み・読み取りは analysisData の下だけ。
+     analysisData/meta = {updatedAt, salesCount, stockDate}   開いた時はここだけ読む
+     analysisData/body = {sales, stock} を gzip+base64 にした文字列   meta が変わった時だけ読む
+   カーセンサーのデータは共有しない。 */
+const BODY_LIMIT = 500 * 1024;
+const firebaseConfig = {
+  apiKey: "AIzaSyAFJKdWkTa9WvX9W3ZA95P0BoDDugQUkuM",
+  authDomain: "ciel-autoworks.firebaseapp.com",
+  databaseURL: "https://ciel-autoworks-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "ciel-autoworks",
+  storageBucket: "ciel-autoworks.firebasestorage.app",
+  messagingSenderId: "266528519369",
+  appId: "1:266528519369:web:d32686387aa9b0362cc918"
+};
+let cloudStore = null;
+
+async function connectCloud(){
+  const base = 'https://www.gstatic.com/firebasejs/10.12.0/';
+  const [{initializeApp}, D, A] = await Promise.all([
+    import(base + 'firebase-app.js'), import(base + 'firebase-database.js'), import(base + 'firebase-auth.js')]);
+  const app = initializeApp(firebaseConfig);
+  const db = D.getDatabase(app);
+  await A.signInAnonymously(A.getAuth(app));
+  return {
+    read: async path => (await D.get(D.ref(db, 'analysisData/' + path))).val(),
+    write: value => D.update(D.ref(db, 'analysisData'), value),
+  };
+}
+const withTimeout = p => Promise.race([p, new Promise((_,reject) => setTimeout(() => reject(new Error('通信がタイムアウトしました')), 20000))]);
+async function getCloud(){
+  if(!cloudStore) cloudStore = await withTimeout(connectCloud());
+  return cloudStore;
+}
+
+async function pack(obj){
+  const stream = new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream('gzip'));
+  const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+  let s = '';
+  for(let i=0; i<bytes.length; i+=0x8000) s += String.fromCharCode(...bytes.subarray(i, i+0x8000));
+  return btoa(s);
+}
+async function unpack(text){
+  const bytes = Uint8Array.from(atob(text), c => c.charCodeAt(0));
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return JSON.parse(await new Response(stream).text());
+}
+/* 受け取った値は、数値と文字列にそろえてから使う(画面にそのまま埋め込むため) */
+function cleanBody(o){
+  const n = v => Number(v) || 0;
+  const sales = (Array.isArray(o && o.sales) ? o.sales : []).map(r =>
+    [n(r[0]), n(r[1]), n(r[2]), [0,1,2,3].includes(r[3]) ? r[3] : 3, r[4] ? 1 : 0, String(r[5]), n(r[6]), n(r[7]), n(r[8]), r[9] ? 1 : 0]);
+  const st = o && o.stock;
+  const stock = st && Array.isArray(st.rows) && Array.isArray(st.date)
+    ? {date:[n(st.date[0]), n(st.date[1]), n(st.date[2])], rows:st.rows.map(r => [n(r[0]), String(r[1]), String(r[2]), n(r[3]), n(r[4])])}
+    : null;
+  return {sales, stock};
+}
+
+let cloudNote = '';
+function setCloudNote(text){ cloudNote = text; renderDataInfo(); }
+
+/* 同期と取込が重ならないように、順番に実行する */
+let cloudQueue = Promise.resolve();
+const inQueue = fn => { const p = cloudQueue.then(fn); cloudQueue = p.catch(() => {}); return p; };
+
+/* 共有データが端末より新しければ読み込む。戻り値は共有側の meta */
+async function pullCloud(){
+  const cloud = await getCloud();
+  const meta = await withTimeout(cloud.read('meta'));
+  if(meta && meta.updatedAt !== DATA.cloudAt){
+    const body = cleanBody(await unpack(await withTimeout(cloud.read('body'))));
+    const lost = DATA.dirty;
+    DATA = {sales:body.sales, stock:body.stock, updatedAt:meta.updatedAt, cloudAt:meta.updatedAt, dirty:false};
+    saveData(); resetState(); renderAll();
+    if(lost) showStatus('共有できていなかった取込がありましたが、別の端末の新しいデータに置き換えました。必要ならCSVをもう一度読み込んでください。', true);
+  }
+  return meta;
+}
+async function pushCloud(){
+  if(!DATA.sales.length && !DATA.stock) return;
+  const cloud = await getCloud();
+  const body = await pack({sales:DATA.sales, stock:DATA.stock});
+  if(body.length > BODY_LIMIT) throw new Error('データが500KBを超えたため共有していません。管理担当に相談してください');
+  const d = DATA.stock && DATA.stock.date;
+  const meta = {updatedAt:Date.now(), salesCount:DATA.sales.length,
+    stockDate:d ? `${d[0]}-${String(d[1]).padStart(2,'0')}-${String(d[2]).padStart(2,'0')}` : null};
+  await withTimeout(cloud.write({meta, body}));
+  DATA.cloudAt = meta.updatedAt;
+  DATA.dirty = false;
+  saveData();
+}
+/* 開いた時の同期。未共有の取込があるか、共有側が空なら、この端末の内容を保存する */
+function syncOnOpen(){
+  return inQueue(async () => {
+    setCloudNote('共有データを確認中…');
+    try{
+      const meta = await pullCloud();
+      if(!meta || DATA.dirty) await pushCloud();
+      setCloudNote(DATA.cloudAt ? '共有済み' : '');
+    }catch(e){
+      setCloudNote('共有データに接続できません(この端末の内容を表示中)');
+    }
+  });
 }
 
 /* ========== CSV読み込み ========== */
@@ -385,7 +491,13 @@ function readCsvFile(name, buf){
   return {type, name, rows:out, date};
 }
 
-async function importFiles(files){
+function showStatus(text, isError){
+  const st = $('uploadStatus');
+  st.textContent = text;
+  st.className = 'uploadStatus' + (isError ? ' err' : '');
+}
+function importFiles(files){ return inQueue(() => importNow(files)); }
+async function importNow(files){
   const parsed = [], messages = [], errors = [];
   $('uploadStatus').className = 'uploadStatus';
   $('uploadStatus').textContent = '読み込み中…';
@@ -398,6 +510,11 @@ async function importFiles(files){
   parsed.sort((a,b) => a.type === 'sales' && b.type === 'sales' ? (a.last - b.last) || (a.rows.length - b.rows.length)
     : a.type === 'stock' && b.type === 'stock' ? dkey(a.date) - dkey(b.date) : 0);
 
+  let cloudOk = true;
+  if(parsed.some(p => p.type !== 'market')){
+    try{ await pullCloud(); }
+    catch(e){ cloudOk = false; }
+  }
   let changed = false, smallChanged = false;
   for(const p of parsed){
     if(p.type === 'market'){
@@ -431,13 +548,21 @@ async function importFiles(files){
   }
   if(smallChanged){
     DATA.updatedAt = Date.now();
+    DATA.dirty = true;
     if(!saveData()) errors.push('ブラウザに保存できませんでした。画面を閉じると読み込んだ内容は消えます。');
     resetState();
+    try{
+      if(!cloudOk) throw new Error('共有データに接続できません');
+      await pushCloud();
+      messages.push('☁ 売上と在庫を共有保存しました(他の端末でも表示されます)');
+      cloudNote = '共有済み';
+    }catch(e){
+      errors.push(`共有保存できませんでした(${e.message})。この端末には保存しています。通信を確認してから開き直すと保存し直します。`);
+      cloudNote = '未共有';
+    }
   }
   if(changed) renderAll();
-  const st = $('uploadStatus');
-  st.textContent = messages.concat(errors).join('\n');
-  st.className = 'uploadStatus' + (errors.length ? ' err' : '');
+  showStatus(messages.concat(errors).join('\n'), errors.length > 0);
 }
 
 /* ドラッグ&ドロップ(ページ全体で受け付ける) */
@@ -454,7 +579,7 @@ window.addEventListener('drop', e => {
 $('dropZone').onclick = () => $('fileInput').click();
 $('fileInput').onchange = e => { importFiles([...e.target.files]); e.target.value = ''; };
 $('clearBtn').onclick = () => {
-  if(!confirm('このブラウザに保存した分析データを消去します。よろしいですか?\n(元のCSVは消えません)')) return;
+  if(!confirm('この端末に保存した分析データを消去します。よろしいですか?\n(元のCSVと、共有している売上・在庫は消えません。次に開くと共有データを読み込みます)')) return;
   DATA = {sales:[], stock:null, updatedAt:null};
   MARKET = null;
   try{ localStorage.removeItem(STORE_KEY); }catch(e){}
@@ -471,8 +596,10 @@ function renderDataInfo(){
   if(DATA.stock) parts.push(`在庫 ${dstr(DATA.stock.date)}の棚卸(${DATA.stock.rows.length}台)`);
   if(MARKET) parts.push(`カーセンサー ${dayStr(MARKET.asOf)}まで(${fmt(MARKET.rows.length)}台)`);
   if(DATA.updatedAt) parts.push(`最終取込 ${new Date(DATA.updatedAt).toLocaleString('ja-JP')}`);
-  $('dataInfo').textContent = parts.length ? parts.join(' / ') : 'データはまだありません。';
   $('clearBtn').hidden = !parts.length;
+  if(!parts.length) parts.push('データはまだありません。');
+  if(cloudNote) parts.push('☁ ' + cloudNote);
+  $('dataInfo').textContent = parts.join(' / ');
 }
 
 /* ========== タブ: 売上台数 ========== */
@@ -955,6 +1082,7 @@ NARROW.addEventListener('change', () => showTab());
 
 resetState();
 renderAll();
+syncOnOpen();
 idb('readonly', s => s.get('market')).catch(() => null).then(m => {
   if(m && !MARKET){ MARKET = m; renderAll(); }
   $('uploadPanel').open = !DATA.sales.length && !DATA.stock && !MARKET;
