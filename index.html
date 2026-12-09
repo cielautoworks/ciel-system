@@ -141,7 +141,7 @@ html[data-theme="dark"] .aaUploadStatus.err{color:#ff6b6b;}
 <header>
 <div class="header-row">
   <div>
-    <h1>Ciel System <span style="font-size:12px;font-weight:400;opacity:.75;">v1.11</span></h1>
+    <h1>Ciel System <span style="font-size:12px;font-weight:400;opacity:.75;">v1.12</span></h1>
     <p>シエルオートワークス 業務ツール一覧</p>
   </div>
   <button class="settingsBtn" id="settingsBtn">⚙ 設定</button>
@@ -912,6 +912,7 @@ function renderHubAaSlots(data){
 }
 
 function pickHubAaFile(slot){
+  if(!checkHubAaVinReady()) return;
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = 'image/*';
@@ -933,18 +934,29 @@ async function updateHubAaPhotoCount(vin, data){
   }
 }
 
+// 入力欄の車台番号と、読込済みの車が違う時は、別の車に保存・削除してしまわないよう止める
+function checkHubAaVinReady(){
+  if(!hubAaVin){ setHubAaStatus('車台番号を入力して「読込」を押してください', 'err'); return false; }
+  if(normVin(document.getElementById('hubAaVin').value) !== hubAaVin){
+    setHubAaStatus(`入力欄の車台番号が、読み込み済みの車(${hubAaVin})と違います。「読込」を押してから操作してください`, 'err');
+    return false;
+  }
+  return true;
+}
+
 async function handleHubAaUpload(slot, file){
-  if(!hubAaVin){ setHubAaStatus('車台番号を入力して「読込」を押してください', 'err'); return; }
+  if(!checkHubAaVinReady()) return;
   if(!file.type.startsWith('image/')){ setHubAaStatus('画像ファイルを選択してください', 'err'); return; }
+  const vin = hubAaVin; // 圧縮中に別の車を読み込まれても、最初の車に保存する
   setHubAaStatus('圧縮・保存中…');
   try{
     const dataUrl = await compressImageFile(file);
-    await set(ref(db, `aaPhotos/${hubAaVin}/${slot}`), dataUrl);
-    const snap = await get(ref(db, `aaPhotos/${hubAaVin}`));
+    await set(ref(db, `aaPhotos/${vin}/${slot}`), dataUrl);
+    const snap = await get(ref(db, `aaPhotos/${vin}`));
     const val = snap.val() || {};
-    renderHubAaSlots(val);
-    await updateHubAaPhotoCount(hubAaVin, val);
-    setHubAaStatus('● 保存しました(ads.htmlに反映されます)', 'ok');
+    if(hubAaVin === vin) renderHubAaSlots(val);
+    await updateHubAaPhotoCount(vin, val);
+    setHubAaStatus(hubAaVin === vin ? '● 保存しました(ads.htmlに反映されます)' : `● ${vin} に保存しました(表示中の車とは別です)`, 'ok');
   } catch(err){
     console.error('handleHubAaUpload error:', err);
     setHubAaStatus('● 保存エラー: ' + err.message, 'err');
@@ -952,14 +964,16 @@ async function handleHubAaUpload(slot, file){
 }
 
 async function handleHubAaDelete(slot){
-  if(!hubAaVin) return;
+  if(!checkHubAaVinReady()) return;
+  const vin = hubAaVin;
+  if(!confirm(`${vin} の出品票画像(${slot==='img1' ? '1枚目' : '2枚目'})を削除します。元に戻せません。よろしいですか?`)) return;
   setHubAaStatus('削除中…');
   try{
-    await set(ref(db, `aaPhotos/${hubAaVin}/${slot}`), null);
-    const snap = await get(ref(db, `aaPhotos/${hubAaVin}`));
+    await set(ref(db, `aaPhotos/${vin}/${slot}`), null);
+    const snap = await get(ref(db, `aaPhotos/${vin}`));
     const val = snap.val() || {};
-    renderHubAaSlots(val);
-    await updateHubAaPhotoCount(hubAaVin, val);
+    if(hubAaVin === vin) renderHubAaSlots(val);
+    await updateHubAaPhotoCount(vin, val);
     setHubAaStatus('● 削除しました', 'ok');
   } catch(err){
     console.error('handleHubAaDelete error:', err);
