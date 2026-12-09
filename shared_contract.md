@@ -39,7 +39,7 @@ const firebaseConfig = {
 
 | ノード | 主な書き込み元 | その他の書き込み(実態) | 読取専用で参照するツール | 内容 |
 |---|---|---|---|---|
-| `stock/{id}` | car-app | ハブ(棚卸CSVで未登録車を新規登録。登録済みの車は、確認画面で承認した項目に限り `color, name, year, shaken, sup, date, price, total` を項目単位で更新。空欄・0円では上書きしない。`vin` とcar-app専用項目は書かない) | ads.html(在庫一覧。v1.33〜)、ju-history.html、pricetag.html、flyer.html(掲載車両の選択) | 在庫車両。フィールド例: `id, vin, name, color, year, shaken, sup, date, price, total, regNo, status1, status2, memo`。car-appはこのほか `cleaned, photographed, maintained, needsParts, isLoaner, addedAt, displayNote, deliveryClean, deliveryMaint, docDone` も持つ |
+| `stock/{id}` | car-app | ハブ(棚卸CSVで未登録車を新規登録。登録済みの車は、`price, total` をCSVの値で自動上書きし、`color, name, year, shaken, sup, date` は確認画面で承認した項目に限り項目単位で更新。空欄・0円では上書きしない。`vin` とcar-app専用項目は書かない) | ads.html(在庫一覧。v1.33〜)、ju-history.html、pricetag.html、flyer.html(掲載車両の選択) | 在庫車両。フィールド例: `id, vin, name, color, year, shaken, sup, date, price, total, regNo, status1, status2, memo`。car-appはこのほか `cleaned, photographed, maintained, needsParts, isLoaner, addedAt, displayNote, deliveryClean, deliveryMaint, docDone` も持つ |
 | `stockArchive/{id}` | car-app | - | ハブ、ju-history.html、pricing.html | 納車済みアーカイブ(stockと同形式＋`archivedAt`) |
 | `cars/{id}` | car-app | - | - | 代車・レンタカー。`stockId`経由でstockを都度参照(vin・colorは持たない) |
 | `juHistory/{normVin}/{source_kai_shuppinNo}` | ju-history.html | pricing.html(精算書CSV取込) | ハブ、pricing.html | オークション出品・落札履歴。フィールド例: `source, kai, date, shuppinNo, carName, grade, nendo, category('shuppin'|'rakusatsu'), status, pref, sharyDai, recycle, shuppinRyo, seiyakuRyo, rakusatsuRyo, jizei, maxBid` |
@@ -48,7 +48,7 @@ const firebaseConfig = {
 | `adsData/lastUpdated, noGyohanVins, manualShufuku, excludedVins` | ads.html | - | pricetag.html(manualShufuku)、flyer.html(manualShufuku) | 更新日時・業販除外フラグ・修復歴手動設定・掲載対象外の車両(`excludedVins/{正式VIN}=true`。ads.html v1.34〜。キーはcanonicalVinMapの正式VIN。他ツールは現時点で未使用) |
 | `adsData/aaPhotoCounts` | ads.html | car-app・ハブ・pricing.html・pricetag.html(ads.html v1.40・pricing.html v1.22 は車両1件分だけ更新。ads.htmlの「AA枚数の再集計」と、ハブ・car-app・pricetag.htmlは全体を上書き) | ju-history.html | AA画像枚数 |
 | `aaPhotos/{VIN}` | ads.html | car-app・ハブ・pricing.html・pricetag.html | ju-history.html | AA出品票画像(`img1, img2`)。通信量対策で一覧データとは別パスに保存し、モーダルを開いた時だけ取得する |
-| `pricingData/{normVin}` | pricing.html(v1.22〜、編集した項目だけを項目単位で更新) | ハブ(`manualCost`。棚卸CSVの税抜仕入金額を1台ずつ承認して書く。空欄・0円・落札記録ありの車は書かない) | ads.html(`retailTarget`、`body`、`as`。総額・業販価格を価格ずれの基準に使用)、pricetag.html(`body`)、flyer.html(`body`。支払総額=body+10万円)、ハブ | 車体価格(`body`)・`extraCost, as, marginTotal, marginWholesale, retailTarget, manualCost, manualRecycle, updatedAt` |
+| `pricingData/{normVin}` | pricing.html(v1.22〜、編集した項目だけを項目単位で更新) | ハブ(`manualCost`。棚卸CSVの税抜仕入金額を確認なしで自動上書き。空欄・0円・落札記録ありの車は書かない) | ads.html(`retailTarget`、`body`、`as`。総額・業販価格を価格ずれの基準に使用)、pricetag.html(`body`)、flyer.html(`body`。支払総額=body+10万円)、ハブ | 車体価格(`body`)・`extraCost, as, marginTotal, marginWholesale, retailTarget, manualCost, manualRecycle, updatedAt` |
 | `priceTagTemplates/{templateId}` | pricetag.html | - | - | 価格表テンプレート設定 |
 | `priceTagData/{vin}/manual/{field}`, `printTarget`, `templateId`, `lastPrintedAt`, `lastPrintedPrice` | pricetag.html | - | - | 一覧の個別編集値・印刷対象・使用テンプレート・最終印刷日時と価格 |
 | `flyerLayouts/{layoutId}` | flyer.html | - | - | チラシのレイアウト(配置・サイズ・番号・コマデザイン等の小さなJSON。画像なし)。キーは各レイアウトのID(英数字)で、数は可変。削除したレイアウトは `{deleted:true, ua}` の目印を残す(他のパソコンへ削除を伝えるため)。各レイアウトJSONに、選択した車台番号(normVin)の配列 `cars`(掲載順)を含む。変更の0.5秒後に自動保存 |
@@ -72,8 +72,8 @@ const firebaseConfig = {
 取込場所によって価格が入らない・車名の表記が違うなど結果がばらついていたため、棚卸CSV(車両棚卸一覧)の取込はハブ(index.html)だけで行う。
 - **ハブ**: 1回の取込で次をまとめて行う。文字コードは自動判定(BOM付きUTF-8・BOMなしUTF-8・Shift-JIS)。見出し行は「車台番号」と「車名」を含む行で探す。
   - 未登録車の新規登録: `stock`(`price`=仕入金額列、`total`=合計列もそのまま入れる)、`adsData/tanaoroshi`、`newsLog`。
-  - 登録済みの車の更新: `stock` の `color, name, year, shaken, sup, date, price, total` と tanaoroshi の4項目を、差分の確認画面で承認した項目だけ項目単位で更新する。**CSVの値が空欄・0円の項目では既存値を上書きしない。**
-  - 原価: `pricingData/{normVin}/manualCost` = 税抜仕入金額(円の整数に四捨五入)。1台ずつ承認でき、空欄・0円は書かない。juHistoryに落札(rakusatsu)記録がある車は従来どおり書かない。
+  - 登録済みの車の更新: 金額(`stock` の `price, total`)はCSVの値で自動上書きする(2026-12-09 ユーザー決定: 金額はCSVを正とする)。`color, name, year, shaken, sup, date` と tanaoroshi の4項目は、差分の確認画面で承認した項目だけ項目単位で更新する。**CSVの値が空欄・0円の項目では既存値を上書きしない。**
+  - 原価: `pricingData/{normVin}/manualCost` = 税抜仕入金額(円の整数に四捨五入)。確認なしで自動上書きする(既存値と違う場合も)。空欄・0円は書かない。取込後に更新した台数を表示する。juHistoryに落札(rakusatsu)記録がある車は従来どおり書かない。
   - 車名の表記: `stock.name` はcar-appと同じ方式(英数字を全角)で保存する。`tanaoroshi.car_name` はCSVのまま。差分判定は NFKC で正規化して比べ、表記だけの違いでは「変更あり」にしない。
   - stockArchive にある車台番号(再仕入の可能性): 確認画面に別枠で出し、初期状態はチェックなし(承認した時だけ新規登録)。
   - リサイクル列は現時点では取り込まない(取り込む場合はユーザーに確認してから)。
