@@ -162,7 +162,7 @@ input[type=number]{width:64px;}
 <body>
 <header>
   <div class="header-row">
-    <h1>チラシ作成 <span style="font-size:12px;font-weight:400;opacity:.75;">v1.38</span></h1>
+    <h1>チラシ作成 <span style="font-size:12px;font-weight:400;opacity:.75;">v1.39</span></h1>
     <div class="hdrBtns">
       <button type="button" class="updateBtn headerRefreshBtn" id="settingsBtn">⚙ 設定</button>
       <a class="updateBtn headerRefreshBtn xlink" href="./ads.html" title="広告掲載データ管理(検索語を引き継ぎます)">📢 広告</a>
@@ -441,6 +441,19 @@ input[type=number]{width:64px;}
     </div>
   </div>
 </div>
+<div class="settingsOverlay" id="conflictOverlay" style="display:none;z-index:200;">
+  <div class="settingsPanel" style="width:min(520px,94vw);">
+    <h3>他の端末で更新されています</h3>
+    <p id="cfMsg" style="font-size:13px;margin:0 0 14px;line-height:1.6;"></p>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <button class="btn main" id="cfKeep">自分の変更を別のレイアウトとして残し、最新を読み込む(おすすめ)</button>
+      <button class="btn" id="cfTheirs"></button>
+      <button class="btn danger" id="cfMine"></button>
+      <button class="btn" id="cfLater">あとで決める(いまは保存しない)</button>
+    </div>
+    <div class="hint" style="margin-top:8px;">「あとで」を選ぶと、決めるまで自動保存は止まります。画面上の「☁ 他の端末で更新されています」をクリックするか、「💾 保存」を押すと、この画面にもどります。</div>
+  </div>
+</div>
 <div id="toast"></div>
 
 <script>
@@ -508,17 +521,98 @@ var saveT=null;
 function scheduleSave(){S.ua=Date.now();clearTimeout(saveT);saveT=setTimeout(doSave,500);scheduleCloud();}
 /* ---------- Firebase(配置データのみ自動保存。画像は「☁ 画像を保存」ボタンの時だけ) ---------- */
 var FB=null, localLoaded=false, remoteDone=false, cloudT=null;
-function cloudStatus(t){var e=$('cloudInfo');if(e)e.textContent=t;}
-function pushLayout(l){
-  if(!FB||!l)return Promise.resolve();
-  return FB.saveLayout(l.id,JSON.stringify(l),l.ua||Date.now());
+function cloudStatus(t){var e=$('cloudInfo');if(e){e.textContent=t;e.style.cursor=/他の端末/.test(t)?'pointer':'';}}
+$('cloudInfo').onclick=function(){if(Object.keys(conflicts).length)showConflict();};
+/* ---- 別の端末・別のタブとの競合を防ぐ ----
+   baseUa[キー]: この画面が最後に読み込んだ/書き込んだ時点の、Firebase側の更新時刻(ua)。
+   書き込む直前にFirebase側のuaを(小さく)読み、baseUaより新しければ、他で更新されたということなので、
+   上書きせずに確認画面を出す。キーは 'L'+レイアウトID / 'C'+コマデザイン(A〜D)。
+   ※読んでから書くまでの間(ごく短い時間)に別端末が書いた場合までは防げない。 */
+var baseUa={}, conflicts={};
+function pushLayout(l,opt){
+  if(!FB||!l)return Promise.resolve(false);
+  var key='L'+l.id, force=!!(opt&&opt.force);
+  if(conflicts[key]&&!force)return Promise.resolve(false);
+  return FB.getLayoutMeta(l.id).then(function(m){
+    if(!force&&m.ua!=null&&m.ua>(baseUa[key]||0)){raiseConflict('L',l.id,m);return false;}
+    l.ua=Math.max(l.ua||0,Date.now(),(m.ua||0)+1);
+    return FB.saveLayout(l.id,JSON.stringify(l),l.ua).then(function(){baseUa[key]=l.ua;delete conflicts[key];return true;});
+  });
 }
 var cloudTs={};
 function scheduleCloud(){
   if(!FB)return; var l=S, key='L'+l.id; clearTimeout(cloudTs[key]); cloudPending[key]=1; cloudStatus('☁ 保存待ち…');
   cloudTs[key]=setTimeout(function(){
-    pushLayout(l).then(function(){delete cloudPending[key];cloudStatus('☁ 保存済み');}).catch(function(e){console.error(e);cloudStatus('☁ 保存できませんでした');});
+    pushLayout(l).then(function(ok){
+      if(ok){delete cloudPending[key];cloudStatus('☁ 保存済み');}
+      else cloudStatus('☁ 他の端末で更新されています(ここをクリックして確認)');
+    }).catch(function(e){console.error(e);cloudStatus('☁ 保存できませんでした');});
   },1500);
+}
+function raiseConflict(kind,id,meta){
+  var key=kind+id; if(conflicts[key]&&conflicts[key].shown)return;
+  conflicts[key]={kind:kind,id:id,meta:meta||{},shown:false};
+  cloudStatus('☁ 他の端末で更新されています(ここをクリックして確認)');
+  showConflict();
+}
+function showConflict(){
+  var keys=Object.keys(conflicts); if(!keys.length||$('conflictOverlay').style.display==='flex')return;
+  var key=keys[0], c=conflicts[key]; c.shown=true;
+  var isL=(c.kind==='L'), l=isL?G.layouts.find(function(x){return x.id===c.id;}):null;
+  var name=isL?('レイアウト「'+((l&&l.name)||'')+'」'):('コマデザイン'+c.id);
+  var del=!!c.meta.deleted;
+  $('cfMsg').textContent=name+'は、この画面を開いたあとに、別の端末(または別のタブ)で'+(del?'削除':'更新')+'されました。このまま保存すると、そちらの内容が消えます。どうしますか?';
+  $('cfKeep').style.display=(isL&&!del)?'':'none';
+  $('cfTheirs').textContent=del?'削除を受け入れる(このレイアウトを消す)':'最新を読み込む(この画面での変更は捨てる)';
+  $('cfMine').textContent=del?'自分の内容を残す(レイアウトを復活させる)':'自分の内容で上書きする(別の端末での変更は消えます)';
+  $('cfKeep').onclick=function(){resolveConflict(key,'keep');};
+  $('cfTheirs').onclick=function(){resolveConflict(key,'theirs');};
+  $('cfMine').onclick=function(){resolveConflict(key,'mine');};
+  $('cfLater').onclick=function(){$('conflictOverlay').style.display='none';};
+  $('conflictOverlay').style.display='flex';
+}
+function resolveConflict(key,mode){
+  var c=conflicts[key]; if(!c)return;
+  $('conflictOverlay').style.display='none';
+  if(mode==='mine'){
+    if(!c.meta.deleted&&!confirm('別の端末での変更が消えます。この画面の内容で上書きしてよいですか?')){showConflictLater();return;}
+    var p=(c.kind==='L')?pushLayout(G.layouts.find(function(x){return x.id===c.id;}),{force:true}):pushCell(c.id,{force:true});
+    p.then(function(){delete cloudPending[key];cloudStatus('☁ 保存済み');toast('保存しました');showConflictLater();}).catch(function(e){console.error(e);toast('保存できませんでした');});
+    return;
+  }
+  var getFull=(c.kind==='L')?FB.getLayoutFull(c.id):FB.getCellFull(c.id);
+  getFull.then(function(doc){
+    if(c.kind==='L')applyRemoteLayout(c.id,doc,mode==='keep'); else applyRemoteCell(c.id,doc);
+    delete conflicts[key]; delete cloudPending[key]; cloudStatus('☁ 最新を読み込みました'); toast('最新の内容を読み込みました');
+    showConflictLater();
+  }).catch(function(e){console.error(e);toast('読み込めませんでした');});
+}
+function showConflictLater(){setTimeout(showConflict,200);}
+function applyRemoteLayout(id,doc,keepCopy){
+  var idx=G.layouts.findIndex(function(x){return x.id===id;}), l=idx>=0?G.layouts[idx]:null, curId=S.id;
+  if(keepCopy&&l){ // 自分の変更は別のレイアウトとして残す
+    var cp=JSON.parse(JSON.stringify(l)); cp.id=newState().id; cp.name=(l.name||'レイアウト')+'(この端末での変更)'; cp.ua=Date.now();
+    G.layouts.push(cp); pushLayout(cp).catch(function(){});
+  }
+  if(!doc||doc.deleted||!doc.json){ // 削除を受け入れる
+    if(idx>=0&&G.layouts.length>1)G.layouts.splice(idx,1);
+    baseUa['L'+id]=(doc&&doc.ua)||0;
+  }else{
+    var n=norm(JSON.parse(doc.json)); n.id=id; n.ua=doc.ua||0;
+    if(idx>=0)G.layouts[idx]=n; else G.layouts.push(n);
+    baseUa['L'+id]=doc.ua||0;
+  }
+  var k2=G.layouts.findIndex(function(x){return x.id===curId;}); G.cur=k2>=0?k2:0; S=G.layouts[G.cur];
+  sel=[]; undoStack=[snap()]; redoStack=[]; updateUndoBtns();
+  Object.keys(els).forEach(function(i){els[i].remove();delete els[i];});
+  syncToolbar(); render(); doSave();
+  fetchMissing();
+}
+function applyRemoteCell(k,doc){
+  if(doc&&doc.json){G.cells[k]=JSON.parse(doc.json);G.cells[k].ua=doc.ua||0;baseUa['C'+k]=doc.ua||0;}
+  ensureCells(); applyDesignAspect(k); syncToolbar();
+  if(view==='cell'){CE.undo=[cSnap()];CE.redo=[];cUndoBtns();cRender();}else render();
+  doSave(); fetchMissing();
 }
 function imgIdsOf(list){
   var used={};
@@ -551,8 +645,17 @@ function cloudSave(skipConfirm){
   ids.forEach(function(id){chain=chain.then(function(){
     return FB.saveImage(id,{name:IMGS[id].name||'',data:IMGS[id].data,ua:Date.now()}).then(function(){IMGS[id].saved=true;done++;updateCloudBtn();});
   });});
-  return chain.then(function(){return pushLayout(S);}).then(function(){return Promise.all(['A','B','C','D'].filter(function(k){return G.cells&&G.cells[k]&&G.cells[k].ua>0;}).map(pushCell));})
-    .then(function(){setDirty(false);delete cloudPending['L'+S.id];['A','B','C','D'].forEach(function(k){delete cloudPending['C'+k];});doSave();cloudStatus('☁ 保存済み');toast('保存しました(画像 '+done+'枚)');updateCloudBtn();return true;})
+  var allOk=true;
+  return chain.then(function(){return pushLayout(S);}).then(function(ok){
+      if(!ok)allOk=false;
+      // コマテンプレは、このパソコンで変更したもの(最後に読み込み/保存した時点より新しいもの)だけ送る
+      var ks=['A','B','C','D'].filter(function(k){return G.cells&&G.cells[k]&&G.cells[k].ua>(baseUa['C'+k]||0);});
+      return Promise.all(ks.map(function(k){return pushCell(k).then(function(ok2){return {k:k,ok:ok2};});}));
+    })
+    .then(function(rs){
+      rs.forEach(function(r){if(!r.ok)allOk=false;});
+      if(!allOk){cloudStatus('☁ 他の端末で更新されています(ここをクリックして確認)');toast('他の端末で更新されているため、保存していません');showConflict();updateCloudBtn();return false;}
+      setDirty(false);delete cloudPending['L'+S.id];rs.forEach(function(r){delete cloudPending['C'+r.k];});doSave();cloudStatus('☁ 保存済み');toast('保存しました(画像 '+done+'枚)');updateCloudBtn();return true;})
     .catch(function(e){console.error(e);cloudStatus('☁ 保存できませんでした');toast('保存できませんでした');return false;});
 }
 $('cloudBtn').onclick=function(){cloudSave(false).catch(function(){});};
@@ -581,6 +684,7 @@ function syncCells(){
     ['A','B','C','D'].forEach(function(k){
       var doc=r[k], loc=G.cells[k];
       if(doc&&doc.json){
+        baseUa['C'+k]=doc.ua||0; // この時点のFirebase側の更新時刻を覚えておく
         if((loc.ua||0)<(doc.ua||0)){try{G.cells[k]=JSON.parse(doc.json);G.cells[k].ua=doc.ua||0;changed=true;}catch(e){}}
         else if((loc.ua||0)>(doc.ua||0))pushCell(k);
       }else if((loc.ua||0)>0)pushCell(k);
@@ -601,6 +705,7 @@ function remoteSync(){
     r=r||{}; var changed=false, curId=S.id;
     Object.keys(r).forEach(function(k){
       var doc=r[k]; if(!doc)return;
+      baseUa['L'+k]=doc.ua||0; // この時点のFirebase側の更新時刻を覚えておく
       var idx=G.layouts.findIndex(function(l){return l.id===k;}), loc=idx>=0?G.layouts[idx]:null;
       if(doc.deleted){
         if(loc&&(loc.ua||0)<=(doc.ua||0)){G.layouts.splice(idx,1);changed=true;}
@@ -1214,13 +1319,13 @@ $('copyBtn').onclick=function(){
   var t=parseInt($('copyTo').value), tg=G.layouts[t]; if(!tg)return;
   if(!confirm('「'+layLabel(tg,t)+'」を、いまのレイアウト(「'+layLabel(S,G.cur)+'」)の内容で上書きします。\n元に戻せません。よろしいですか?'))return;
   var c=JSON.parse(JSON.stringify(S)); c.id=tg.id; c.name=tg.name; c.ua=Date.now();
-  G.layouts[t]=c; doSave(); if(FB)pushLayout(c); syncToolbar(); toast('上書きコピーしました');
+  G.layouts[t]=c; doSave(); if(FB)pushLayout(c).catch(function(e){console.error(e);}); syncToolbar(); toast('上書きコピーしました');
 };
 $('newBtn').onclick=function(){
   var nm=prompt('新しいレイアウトの名前を入力してください(いまのレイアウトを複製して保存します)',(S.name||'レイアウト')+'のコピー');
   if(nm===null)return; nm=nm.trim()||'新しいレイアウト';
   var c=JSON.parse(JSON.stringify(S)); c.id=newState().id; c.name=nm; c.ua=Date.now();
-  G.layouts.push(c); doSave(); if(FB)pushLayout(c);
+  G.layouts.push(c); doSave(); if(FB)pushLayout(c).catch(function(e){console.error(e);});
   switchLayout(G.layouts.length-1); toast('「'+nm+'」を保存しました');
 };
 $('delBtn').onclick=function(){
@@ -1317,7 +1422,7 @@ $('settingsOverlay').onclick=function(e){if(e.target===this)this.style.display='
 /* ---------- ファイル保存/読込(画像込みのJSON) ---------- */
 $('saveFile').onclick=function(){
   var used={}; S.items.forEach(function(i){if(i.imgId&&IMGS[i.imgId])used[i.imgId]=IMGS[i.imgId];});
-  var blob=new Blob([JSON.stringify({app:'ciel-flyer',version:'1.38',state:S,designs:G.designs,images:used})],{type:'application/json'});
+  var blob=new Blob([JSON.stringify({app:'ciel-flyer',version:'1.39',state:S,designs:G.designs,images:used})],{type:'application/json'});
   var a=document.createElement('a'); a.href=URL.createObjectURL(blob);
   var d=new Date(), pad=function(n){return ('0'+n).slice(-2);};
   a.download='flyer-layout-'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())+'.json';
@@ -1661,11 +1766,20 @@ var cellT={};
 function scheduleCellCloud(k){
   if(!FB)return; clearTimeout(cellT[k]); cloudStatus('☁ 保存待ち…');
   cloudPending['C'+k]=1;
-  cellT[k]=setTimeout(function(){pushCell(k).then(function(){delete cloudPending['C'+k];cloudStatus('☁ 保存済み');}).catch(function(e){console.error(e);cloudStatus('☁ 保存できませんでした');});},1500);
+  cellT[k]=setTimeout(function(){pushCell(k).then(function(ok){
+    if(ok){delete cloudPending['C'+k];cloudStatus('☁ 保存済み');}
+    else cloudStatus('☁ 他の端末で更新されています(ここをクリックして確認)');
+  }).catch(function(e){console.error(e);cloudStatus('☁ 保存できませんでした');});},1500);
 }
-function pushCell(k){
-  var c=G.cells[k]; if(!FB||!c)return Promise.resolve();
-  return FB.saveCell(k,JSON.stringify(c),c.ua||Date.now());
+function pushCell(k,opt){ // 書き込む前にFirebase側の更新時刻を確認する(pushLayoutと同じ考え方)
+  var c=G.cells[k]; if(!FB||!c)return Promise.resolve(false);
+  var key='C'+k, force=!!(opt&&opt.force);
+  if(conflicts[key]&&!force)return Promise.resolve(false);
+  return FB.getCellMeta(k).then(function(m){
+    if(!force&&m.ua!=null&&m.ua>(baseUa[key]||0)){raiseConflict('C',k,m);return false;}
+    c.ua=Math.max(c.ua||0,Date.now(),(m.ua||0)+1);
+    return FB.saveCell(k,JSON.stringify(c),c.ua).then(function(){baseUa[key]=c.ua;delete conflicts[key];return true;});
+  });
 }
 function cSwitch(k){
   if(k===CE.k)return; CE.k=k; loadLiveGeo(cc()); CE.sel=[]; CE.undo=[cSnap()]; CE.redo=[]; cUndoBtns(); cRender();
@@ -1820,7 +1934,9 @@ $('cCloudBtn').onclick=function(){
   un.forEach(function(id){chain=chain.then(function(){
     return FB.saveImage(id,{name:IMGS[id].name||'',data:IMGS[id].data,ua:Date.now()}).then(function(){IMGS[id].saved=true;done++;});});});
   chain.then(function(){if(!(c.ua>0))c.ua=Date.now();return pushCell(k);})
-    .then(function(){delete cloudPending['C'+k];doSave();cloudStatus('☁ 保存済み');toast('コマデザイン'+k+'を保存しました(画像 '+done+'枚)');updateCloudBtn();})
+    .then(function(ok){
+      if(!ok){cloudStatus('☁ 他の端末で更新されています(ここをクリックして確認)');toast('他の端末で更新されているため、保存していません');showConflict();return;}
+      delete cloudPending['C'+k];doSave();cloudStatus('☁ 保存済み');toast('コマデザイン'+k+'を保存しました(画像 '+done+'枚)');updateCloudBtn();})
     .catch(function(e){console.error(e);cloudStatus('☁ 保存できませんでした');toast('保存できませんでした');});
 };
 
@@ -2761,6 +2877,11 @@ onAuthStateChanged(auth, async function(user){
       ready:true,
       saveLayout:(i,json,ua)=>set(ref(db,'flyerLayouts/'+i),{json:json,ua:ua}),
       getLayouts:()=>get(ref(db,'flyerLayouts')).then(s=>s.val()),
+      // 競合の確認用: 更新時刻(ua)と削除の目印だけを読む(JSON本体は読まないので軽い)
+      getLayoutMeta:(id)=>Promise.all([get(ref(db,'flyerLayouts/'+id+'/ua')),get(ref(db,'flyerLayouts/'+id+'/deleted'))]).then(r=>({ua:r[0].val(),deleted:!!r[1].val()})),
+      getLayoutFull:(id)=>get(ref(db,'flyerLayouts/'+id)).then(s=>s.val()),
+      getCellMeta:(k)=>get(ref(db,'flyerCells/'+k+'/ua')).then(s=>({ua:s.val(),deleted:false})),
+      getCellFull:(k)=>get(ref(db,'flyerCells/'+k)).then(s=>s.val()),
       deleteLayout:(id,ua)=>set(ref(db,'flyerLayouts/'+id),{deleted:true,ua:ua}),
       saveCell:(k,json,ua)=>set(ref(db,'flyerCells/'+k),{json:json,ua:ua}),
       getCells:()=>get(ref(db,'flyerCells')).then(s=>s.val()),
