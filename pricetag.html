@@ -365,7 +365,7 @@
 
 <div class="panel">
   <div class="topBar">
-    <h1>プライスシート作成（A3横） <span style="font-size:12px;font-weight:400;opacity:.75;">v1.33</span></h1>
+    <h1>プライスシート作成（A3横） <span style="font-size:12px;font-weight:400;opacity:.75;">v1.34</span></h1>
     <a class="btn" href="./index.html">🏠 一覧へ</a>
     <a class="btn" id="backToAdsLink" href="./ads.html" data-base-href="./ads.html">📊 広告掲載へ</a>
     <a class="btn" id="backToPricingLink" href="./pricing.html" data-base-href="./pricing.html">💰 プライシングへ</a>
@@ -2043,6 +2043,10 @@ function buildRows(){
       repair: manual.repair!=null?manual.repair:(autoRepairHas?'has':'none'),
       shakenYm: shakenInfo?shakenInfo.ym:null, // v1.19:並べ替え用(表示用のshakenDispとは別に保持)
       repairDetail: manual.repairDetail!=null?manual.repairDetail:'',
+      // v1.34:自動の値(手動上書きが無い場合に表示される値)。編集モーダルの保存時に
+      // 「実際に変えた項目だけ」を手動上書きにするための比較用。
+      auto:{maker:autoMaker,carName:autoCarName,grade:autoGrade,gradeNote:autoGradeNote,year:autoYear,
+            mileage:autoMileage,shakenDisp:autoShakenDisp,price:String(autoPrice),repairDetail:''},
       price: price,
       printTarget: !!ptd.printTarget,
       templateId: ptd.templateId||null,
@@ -2503,6 +2507,20 @@ document.getElementById('aaZoomImg').addEventListener('mouseleave', function(e){
 var currentEditVin=null;
 var currentEditAaPhotos=null;
 var currentEditAaSlot=null;
+var currentEditOpened=null; // v1.34:モーダルを開いた時点の入力値(変更した項目だけ保存するための比較元)
+function readEditModalFields(){
+  return {
+    maker:document.getElementById('em-maker').value,
+    carName:document.getElementById('em-carname').value,
+    grade:document.getElementById('em-grade').value,
+    gradeNote:document.getElementById('em-gradenote').value,
+    year:document.getElementById('em-year').value,
+    mileage:document.getElementById('em-mileage').value,
+    shakenDisp:document.getElementById('em-shaken').value,
+    price:document.getElementById('em-price').value,
+    repairDetail:document.getElementById('em-repairdetail').value,
+  };
+}
 function renderEditAaCol(data){
   currentEditAaPhotos=data||{};
   var slots=['img1','img2'].filter(function(s){ return !!currentEditAaPhotos[s]; });
@@ -2555,6 +2573,7 @@ async function openEditModal(vin){
   document.getElementById('em-shaken').value=displayShaken(row.shakenDisp||'');
   document.getElementById('em-price').value=row.price||'';
   document.getElementById('em-repairdetail').value=row.repairDetail||'';
+  currentEditOpened=readEditModalFields();
   currentEditAaSlot=null;
   document.getElementById('editAaSwitchRow').style.display='none';
   document.getElementById('editAaSwitchRow').innerHTML='';
@@ -2579,20 +2598,30 @@ function closeEditModal(){
 async function persistEditModalFields(){
   if(!currentEditVin) return;
   var vin=currentEditVin;
-  var buf={
-    maker:document.getElementById('em-maker').value,
-    carName:document.getElementById('em-carname').value,
-    grade:document.getElementById('em-grade').value,
-    gradeNote:document.getElementById('em-gradenote').value,
-    year:document.getElementById('em-year').value,
-    mileage:document.getElementById('em-mileage').value,
-    shakenDisp:document.getElementById('em-shaken').value,
-    price:document.getElementById('em-price').value,
-    repairDetail:document.getElementById('em-repairdetail').value,
-  };
+  // v1.34バグ修正:以前は9項目すべてをpriceTagData/{vin}/manualに書いていたため、直していない項目まで
+  // 手動上書き扱いになり、CSVやプライシングの自動更新に追従しなくなっていた。
+  // 開いた時点から変えた項目だけを対象にし、自動の値と同じになった項目は手動上書きを削除(null)する。
+  var cur=readEditModalFields();
+  var opened=currentEditOpened||{};
   var row=rows.find(function(r){ return r.vin===vin; });
-  if(row) Object.assign(row, buf);
-  try{ await update(ref(db,'priceTagData/'+vin+'/manual'), buf); }
+  var auto=(row&&row.auto)||{};
+  var ptd=priceTagData[vin]=priceTagData[vin]||{};
+  var man=ptd.manual=ptd.manual||{};
+  var upd={}, changed=false;
+  Object.keys(cur).forEach(function(k){
+    if(cur[k]===opened[k]) return;
+    var autoDisp=(k==='shakenDisp')?displayShaken(auto[k]||''):String(auto[k]==null?'':auto[k]);
+    if(cur[k]===autoDisp){
+      if(Object.prototype.hasOwnProperty.call(man,k)){ upd[k]=null; delete man[k]; changed=true; }
+      if(row) row[k]=auto[k]==null?'':auto[k];
+    }else{
+      upd[k]=cur[k]; man[k]=cur[k]; changed=true;
+      if(row) row[k]=cur[k];
+    }
+  });
+  currentEditOpened=cur;
+  if(!changed) return;
+  try{ await update(ref(db,'priceTagData/'+vin+'/manual'), upd); }
   catch(err){ console.error('modal save error:', err); alert('保存に失敗しました: '+err.message); }
 }
 async function saveEditModal(){
