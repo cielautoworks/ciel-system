@@ -248,7 +248,7 @@ table.diffTable td.diffNew{color:var(--danger-text);font-weight:600;}
 <header>
 <div class="header-row">
   <div>
-    <h1>プライシングツール <span style="font-size:12px;font-weight:400;opacity:.75;">v1.22</span></h1>
+    <h1>プライシングツール <span style="font-size:12px;font-weight:400;opacity:.75;">v1.23</span></h1>
     <p>原価から総額下限・業販下限を算出し、車体価格に対する粗利をランク表示します。※データはFirebaseで共有されます</p>
   </div>
   <div style="display:flex;gap:8px;flex-shrink:0;">
@@ -858,6 +858,16 @@ async function doSave(vin){
   }
 }
 
+// 保存待ち(800msの待ち時間中)の分を今すぐ保存する。詳細を閉じる時・画面が隠れる時・ページを離れる時に呼ぶ
+function flushPendingSaves(){
+  Object.keys(pendingSaves).forEach(vin=>{
+    if(saveTimers[vin]){ clearTimeout(saveTimers[vin]); delete saveTimers[vin]; }
+    doSave(vin);
+  });
+}
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'hidden') flushPendingSaves(); });
+window.addEventListener('pagehide', flushPendingSaves);
+
 // car-appのstatus1(在庫ステータス)をそのままバッジ表示する
 const STATUS1_META = {
   undelivered: { label:'店頭未着', bg:'var(--neutral-bg)', text:'var(--neutral-text)', border:'var(--neutral-border)' },
@@ -1098,11 +1108,13 @@ Object.keys(MODAL_SAVE_FIELDS).forEach(id=>{
 
 document.getElementById('mCloseBtn').addEventListener('click', ()=>{
   document.getElementById('detailOverlay').classList.remove('open');
+  flushPendingSaves();
   renderTable();
 });
 document.getElementById('detailOverlay').addEventListener('click', e=>{
   if(e.target.id==='detailOverlay'){
     e.currentTarget.classList.remove('open');
+    flushPendingSaves();
     renderTable();
   }
 });
