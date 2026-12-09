@@ -141,7 +141,7 @@ html[data-theme="dark"] .aaUploadStatus.err{color:#ff6b6b;}
 <header>
 <div class="header-row">
   <div>
-    <h1>Ciel System <span style="font-size:12px;font-weight:400;opacity:.75;">v1.13</span></h1>
+    <h1>Ciel System <span style="font-size:12px;font-weight:400;opacity:.75;">v1.14</span></h1>
     <p>シエルオートワークス 業務ツール一覧</p>
   </div>
   <button class="settingsBtn" id="settingsBtn">⚙ 設定</button>
@@ -445,14 +445,16 @@ function analyzeHubCsv(text, data){
 
   const plan = {
     carCount:0, newStock:{}, newTana:{}, addedBoth:0, addedTanaOnly:0, addedStockOnly:0,
-    archived:[], infoItems:[], autoStock:[], autoCost:[], aaMismatches:[], skippedRows:0, badVins:[],
+    archived:[], infoItems:[], autoStock:[], autoCost:[], aaMismatches:[], skippedRows:0, badVins:[], missing:[],
   };
   const seen = new Set();
+  const csvVins = new Set(); // CSVに載っている車台番号(Firebaseに使えない文字を含む行も含める)
   for(const row of rowsArr.slice(hIdx+1)){
     const first = g(row, 0);
     const vin = normVin(g(row, idx.vin));
     if(!first || !/^(平成|令和|昭和|\d{4})/.test(first)){ if(vin) plan.skippedRows++; continue; }
     if(!vin) continue;
+    csvVins.add(vin);
     if(/[.#$\[\]\/]/.test(vin)){ plan.badVins.push(vin); continue; } // Firebaseのキーに使えない文字
     if(seen.has(vin)) continue; // 同じ車台番号が複数行ある場合は最初の行を採用
     seen.add(vin);
@@ -536,6 +538,16 @@ function analyzeHubCsv(text, data){
     }
 
   }
+  if(!csvVins.size) throw new Error('CSVのデータを読み取れませんでした'); // 全在庫を「CSVに無い車」にしてしまわないため
+
+  // 売約確認: stockにあってCSVに無い車。貸出中の代車・レンタカーは納車完了にできない
+  const carsByStock = {};
+  Object.values(data.cars || {}).forEach(c=>{ if(c && c.stockId) (carsByStock[c.stockId] = carsByStock[c.stockId] || []).push(c); });
+  Object.entries(data.stock || {}).forEach(([id, v])=>{
+    if(!v || csvVins.has(normVin(v.vin))) return;
+    const lent = (carsByStock[id] || []).some(c=>c.status === 'out');
+    plan.missing.push({id, name: v.name || '', color: v.color || '', vin: v.vin || '', date: v.date || '', status1: v.status1 || 'undelivered', lent});
+  });
   return plan;
 }
 
@@ -565,10 +577,31 @@ function buildHubUpdates(picked, exists){
     if(a.cost != null) updates[`pricingData/${a.vin}/manualCost`] = a.cost;
     added++;
   });
+  // 売約確認: 納車待ち(項目単位) / 納車完了(car-appの手動アーカイブと同じ内容を同じupdateにまとめる)
+  let sold = 0, delivered = 0, blocked = 0;
+  const archivedAt = Date.now();
+  (picked.missing || []).forEach(m=>{
+    const rec = exists.stockRecs && exists.stockRecs[m.id];
+    if(!rec){ missing++; return; } // すでに無い車は書かない
+    if(m.action === 'sold'){
+      Object.entries({status1:'sold', deliveryClean:true, deliveryMaint:true, deliveryMaintItems:null, docDone:true,
+        cleaned:false, photographed:false, maintained:false}).forEach(([k, v])=>{ updates[`stock/${m.id}/${k}`] = v; });
+      sold++;
+    } else if(m.action === 'delivered'){
+      const linked = Object.entries(exists.cars || {}).filter(([k, c])=>c && c.stockId === m.id);
+      if(linked.some(([k, c])=>c.status === 'out')){ blocked++; return; } // 貸出中の車は納車完了にできない
+      updates[`stockArchive/${m.id}`] = {...rec, archivedAt};
+      updates[`stock/${m.id}`] = null;
+      linked.forEach(([k])=>{ updates[`cars/${k}`] = null; });
+      updates[`newsLog/${newRecId('n')}`] = {ts: Date.now(), vin: rec.vin || '',
+        message: `${rec.name || ''}${rec.color ? toFullWidth(rec.color) : ''}が納車完了しました${linked.length ? '(代車・レンタカー登録も解除しました)' : ''}`};
+      delivered++;
+    }
+  });
   const addNews = message=>{ updates[`newsLog/${newRecId('n')}`] = {ts: Date.now(), vin: '', message}; };
   if(added) addNews(`新規車両を${added}台登録しました`);
   if(cars.size) addNews(`登録済みの車 ${cars.size}台の情報を更新しました`);
-  return {updates, cars: cars.size, added, missing};
+  return {updates, cars: cars.size, added, missing, sold, delivered, blocked};
 }
 
 function setHubCsvStatus(msg, cls){
@@ -595,12 +628,12 @@ async function handleHubCsvFile(file){
   setHubCsvStatus('読込中…');
   try{
     const text = decodeAuto(await file.arrayBuffer());
-    const [tanaSnap, stockSnap, archiveSnap, juSnap, pdSnap] = await Promise.all(
-      ['adsData/tanaoroshi', 'stock', 'stockArchive', 'juHistory', 'pricingData'].map(path=>get(ref(db, path)))
+    const [tanaSnap, stockSnap, archiveSnap, juSnap, pdSnap, carsSnap] = await Promise.all(
+      ['adsData/tanaoroshi', 'stock', 'stockArchive', 'juHistory', 'pricingData', 'cars'].map(path=>get(ref(db, path)))
     );
     const plan = analyzeHubCsv(text, {
       tana: tanaSnap.val(), stock: stockSnap.val(), archive: archiveSnap.val(),
-      juHistory: juSnap.val(), pricingData: pdSnap.val(),
+      juHistory: juSnap.val(), pricingData: pdSnap.val(), cars: carsSnap.val(),
     });
 
     // 未登録車の新規登録(1回のupdateでまとめて書く)
@@ -632,7 +665,7 @@ async function handleHubCsvFile(file){
     if(plan.badVins.length) statusMsg += ` / 車台番号に使えない文字があり対象外: ${plan.badVins.join('、')}`;
     setHubCsvStatus(statusMsg, 'ok');
 
-    if(plan.infoItems.length || plan.archived.length || plan.aaMismatches.length){
+    if(plan.infoItems.length || plan.archived.length || plan.missing.length || plan.aaMismatches.length){
       showHubImportConfirm(plan);
     }
   } catch(err){
@@ -684,6 +717,19 @@ function showHubImportConfirm(plan){
       '再仕入の可能性があります。チェックした車だけを新規登録します(原価も一緒に入ります)。', 'archived',
       ['車名','車台番号','CSVの仕入日'], rows);
   }
+  if(plan.missing.length){
+    const S1L = {undelivered:'店頭未着', floor:'店頭在庫', loaner:'代車', rental:'レンタカー', listing:'出品中', sold:'納車待ち', delivered:'納車完了'};
+    const rows = plan.missing.map((m,i)=>`<tr>
+      <td>${escHtml(m.name)}</td><td>${escHtml(m.color)}</td><td>${escHtml(m.vin)}</td><td>${escHtml(m.date)}</td>
+      <td>${escHtml(S1L[m.status1] || m.status1)}</td>
+      <td><select class="hubMissSel" data-i="${i}">
+        <option value="keep">そのまま</option><option value="sold">納車待ち</option>
+        <option value="delivered"${m.lent ? ' disabled' : ''}>納車完了</option></select>${m.lent ? '<div class="diffNote" style="margin:4px 0 0">貸出中の代車・レンタカーのため、納車完了にできません</div>' : ''}</td></tr>`).join('');
+    html += section(`CSVに無い在庫車(${plan.missing.length}台)`,
+      '売れた車を選んでください。「納車待ち」は販売後に納車整備をして後日納車する車(後日 car-app で「納車完了」にすると、car-app がアーカイブします)、「納車完了」は販売済みで直接アーカイブする車です。初期状態は「そのまま」で、何も書き込みません。'
+      + '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="aaLoadBtn" data-bulk="keep">すべてそのまま</button><button type="button" class="aaLoadBtn" data-bulk="sold">すべて納車待ち</button><button type="button" class="aaLoadBtn" data-bulk="delivered">すべて納車完了(貸出中を除く)</button></div>',
+      null, ['車名','色','車台番号','仕入日','今の状態','処理'], rows);
+  }
   if(plan.aaMismatches.length){
     const rows = plan.aaMismatches.map(d=>`<tr><td>${escHtml(d.name)}</td><td>${escHtml(d.vin)}</td>
       <td class="diffNew">${yen(d.csvVal)}</td><td>${yen(d.juVal)}</td></tr>`).join('');
@@ -696,7 +742,13 @@ function showHubImportConfirm(plan){
     all.onchange = ()=> body.querySelectorAll(`input[data-kind="${all.dataset.all}"]`).forEach(c=>{ c.checked = all.checked; });
   });
 
-  const selectable = plan.infoItems.length + plan.archived.length;
+  body.querySelectorAll('button[data-bulk]').forEach(b=>{
+    b.onclick = ()=> body.querySelectorAll('.hubMissSel').forEach(sel=>{
+      const opt = Array.from(sel.options).find(o=>o.value === b.dataset.bulk);
+      if(opt && !opt.disabled) sel.value = opt.value; // 貸出中の車は納車完了にならない
+    });
+  });
+  const selectable = plan.infoItems.length + plan.archived.length + plan.missing.length;
   applyBtn.style.display = selectable ? '' : 'none';
   cancelBtn.textContent = selectable ? 'キャンセル(反映しない)' : '閉じる';
   msgEl.textContent = '';
@@ -708,11 +760,15 @@ function showHubImportConfirm(plan){
   cancelBtn.onclick = close;
   applyBtn.onclick = async ()=>{
     const pick = (kind, list) => Array.from(body.querySelectorAll(`input[data-kind="${kind}"]:checked`)).map(c=>list[Number(c.dataset.i)]);
-    const picked = {info: pick('info', plan.infoItems), archived: pick('archived', plan.archived)};
-    if(!picked.info.length && !picked.archived.length){
-      msgEl.textContent = '反映するものにチェックを付けてください(反映しない場合はキャンセルを押してください)';
+    const missPicked = Array.from(body.querySelectorAll('.hubMissSel')).filter(sel=>sel.value !== 'keep')
+      .map(sel=>({...plan.missing[Number(sel.dataset.i)], action: sel.value}));
+    const picked = {info: pick('info', plan.infoItems), archived: pick('archived', plan.archived), missing: missPicked};
+    if(!picked.info.length && !picked.archived.length && !picked.missing.length){
+      msgEl.textContent = '反映するものにチェックを付けるか、処理を選んでください(反映しない場合はキャンセルを押してください)';
       return;
     }
+    const nDeliver = missPicked.filter(m=>m.action === 'delivered').length;
+    if(nDeliver && !confirm(`${nDeliver}台をアーカイブします(在庫から外れ、代車・レンタカー登録も解除されます)。よろしいですか?`)) return;
     applyBtn.disabled = true;
     cancelBtn.disabled = true;
     msgEl.textContent = '反映中…';
@@ -720,25 +776,33 @@ function showHubImportConfirm(plan){
       // 書き込む直前に、対象が今も存在するか確認する(存在しない場所に書くと不完全なデータができるため)
       const ids = [...new Set(picked.info.filter(d=>d.stockId).map(d=>d.stockId))];
       const vins = [...new Set([...picked.info.filter(d=>d.tanaField), ...picked.archived].map(d=>d.vin))];
-      const [stSnaps, taSnaps, stockNow] = await Promise.all([
+      const missIds = picked.missing.map(m=>m.id);
+      const [stSnaps, taSnaps, stockNow, missSnaps, carsNow] = await Promise.all([
         Promise.all(ids.map(id=>get(ref(db, `stock/${id}`)))),
         Promise.all(vins.map(v=>get(ref(db, `adsData/tanaoroshi/${v}`)))),
         picked.archived.length ? get(ref(db, 'stock')) : null,
+        Promise.all(missIds.map(id=>get(ref(db, `stock/${id}`)))),
+        missIds.length ? get(ref(db, 'cars')) : null,
       ]);
+      const stockRecs = {};
+      missIds.forEach((id,k)=>{ if(missSnaps[k].exists()) stockRecs[id] = missSnaps[k].val(); });
       const result = buildHubUpdates(picked, {
         stockIds: new Set(ids.filter((id,k)=>stSnaps[k].exists())),
         tanaVins: new Set(vins.filter((v,k)=>taSnaps[k].exists())),
         stockVins: new Set(Object.values((stockNow && stockNow.val()) || {}).map(v=>normVin(v && v.vin))),
+        stockRecs, cars: (carsNow && carsNow.val()) || {},
       });
       if(!Object.keys(result.updates).length){
-        msgEl.textContent = '対象が見つからず、反映できませんでした(他の画面で変更された可能性があります)';
+        msgEl.textContent = result.blocked ? '貸出中の車は納車完了にできません' : '対象が見つからず、反映できませんでした(他の画面で変更された可能性があります)';
       } else {
         await update(ref(db), result.updates);
         applyHubTanaCache(result.updates);
         close();
         let done = ` / 適用: 更新${result.cars}台`;
         if(result.added) done += `・再登録${result.added}台`;
-        if(result.missing) done += `(対象が変わっていたため${result.missing}件は反映していません)`;
+        if(result.sold || result.delivered) done += ` / 納車待ち${result.sold}台・納車完了${result.delivered}台`;
+        if(result.blocked) done += ` / 貸出中のため納車完了にしなかった車: ${result.blocked}台`;
+        if(result.missing) done += `(すでに無い・対象が変わっていた${result.missing}件は反映していません)`;
         setHubCsvStatus(document.getElementById('hubCsvStatus').textContent + done, 'ok');
       }
     } catch(err){
