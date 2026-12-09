@@ -81,6 +81,18 @@ table.diffTable tr.infoCarFirst td{border-top:2px solid var(--border);}
 .importSection{margin-top:20px;}
 .importSection h4{margin:0 0 6px;font-size:13.5px;color:var(--text);}
 .importScroll{overflow-x:auto;}
+.missCar{padding:10px 0;border-bottom:1px solid var(--border);}
+.missCar .missName{font-weight:700;font-size:14px;}
+.missCar .missMeta{font-size:11.5px;color:var(--text-muted);margin:3px 0 7px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.missBadge{display:inline-block;padding:1px 8px;border-radius:20px;font-size:10.5px;font-weight:700;border:1px solid;white-space:nowrap;}
+.missRadios{display:flex;gap:6px;}
+.missRadios label{display:flex;align-items:center;gap:5px;font-size:13px;cursor:pointer;flex:1;background:var(--bg);border-radius:6px;padding:7px 8px;white-space:nowrap;}
+.missRadios label.dis{opacity:.45;cursor:default;}
+.missRadios input{width:18px;height:18px;margin:0;}
+.missAaBtn{padding:2px 10px;border:1px solid var(--sky);background:transparent;color:var(--sky);border-radius:6px;font-size:11.5px;font-weight:600;cursor:pointer;}
+.missBulk{display:flex;gap:6px;margin:8px 0 4px;}
+.missBulk button{flex:1;padding:8px 4px;border-radius:8px;background:transparent;font-size:12.5px;font-weight:700;cursor:pointer;border:2px solid;}
+.aaViewImg{display:block;width:100%;border:1px solid var(--border);border-radius:8px;margin-top:10px;}
 #hubImportOverlay .diffModalBtnRow{position:sticky;bottom:-22px;background:var(--card);padding:10px 0;}
 .settingsCloseBtn:hover{background:rgba(74,171,207,0.12);box-shadow:0 0 8px var(--sky);}
 .switch{position:relative;display:inline-block;width:46px;height:26px;flex-shrink:0;}
@@ -141,7 +153,7 @@ html[data-theme="dark"] .aaUploadStatus.err{color:#ff6b6b;}
 <header>
 <div class="header-row">
   <div>
-    <h1>Ciel System <span style="font-size:12px;font-weight:400;opacity:.75;">v1.14</span></h1>
+    <h1>Ciel System <span style="font-size:12px;font-weight:400;opacity:.75;">v1.15</span></h1>
     <p>シエルオートワークス 業務ツール一覧</p>
   </div>
   <button class="settingsBtn" id="settingsBtn">⚙ 設定</button>
@@ -259,6 +271,15 @@ html[data-theme="dark"] .aaUploadStatus.err{color:#ff6b6b;}
       <button id="hubImportApplyBtn">適用</button>
       <button id="hubImportCancelBtn">キャンセル(反映しない)</button>
     </div>
+  </div>
+</div>
+
+<!-- 確認画面からAA出品票画像を見るためのビューア(車の取り違え防止) -->
+<div class="settingsOverlay" id="hubAaViewOverlay" style="display:none;">
+  <div class="diffModalPanel">
+    <h3 id="hubAaViewTitle"></h3>
+    <div id="hubAaViewBody"></div>
+    <button class="settingsCloseBtn" id="hubAaViewCloseBtn">閉じる</button>
   </div>
 </div>
 
@@ -676,6 +697,30 @@ async function handleHubCsvFile(file){
   }
 }
 
+// 確認画面の車のAA出品票画像を表示する(読むだけ。aaPhotosのキーはnormVinか生の表記のどちらか)
+async function showHubAaView(m){
+  const overlay = document.getElementById('hubAaViewOverlay');
+  const bodyEl = document.getElementById('hubAaViewBody');
+  document.getElementById('hubAaViewTitle').textContent = `${m.name} ${toFullWidth(m.color)} / ${m.vin}`;
+  bodyEl.innerHTML = '<p class="diffNote">読み込み中…</p>';
+  overlay.style.display = 'flex';
+  try{
+    const keys = [...new Set([normVin(m.vin), m.vin].filter(k=>k && !/[.#$\[\]\/]/.test(k)))];
+    let data = null;
+    for(const k of keys){
+      const snap = await get(ref(db, `aaPhotos/${k}`));
+      if(snap.val()){ data = snap.val(); break; }
+    }
+    const imgs = [data && data.img1, data && data.img2].filter(src=>typeof src === 'string' && src.startsWith('data:image/'));
+    bodyEl.innerHTML = imgs.length ? imgs.map(src=>`<img class="aaViewImg" src="${src}">`).join('') : '<p class="diffNote">この車のAA出品票画像は登録されていません</p>';
+  } catch(err){
+    console.error('showHubAaView error:', err);
+    bodyEl.innerHTML = '<p class="diffNote">● 読み込みエラー: ' + escHtml(err.message) + '</p>';
+  }
+}
+document.getElementById('hubAaViewCloseBtn').addEventListener('click', ()=>{ document.getElementById('hubAaViewOverlay').style.display = 'none'; });
+document.getElementById('hubAaViewOverlay').addEventListener('click', e=>{ if(e.target.id === 'hubAaViewOverlay') e.currentTarget.style.display = 'none'; });
+
 // 取込内容の確認画面。「適用」を押した時だけ、チェックしたものを1回のupdateでまとめて書く
 function showHubImportConfirm(plan){
   const overlay = document.getElementById('hubImportOverlay');
@@ -718,17 +763,30 @@ function showHubImportConfirm(plan){
       ['車名','車台番号','CSVの仕入日'], rows);
   }
   if(plan.missing.length){
-    const S1L = {undelivered:'店頭未着', floor:'店頭在庫', loaner:'代車', rental:'レンタカー', listing:'出品中', sold:'納車待ち', delivered:'納車完了'};
-    const rows = plan.missing.map((m,i)=>`<tr>
-      <td>${escHtml(m.name)}</td><td>${escHtml(m.color)}</td><td>${escHtml(m.vin)}</td><td>${escHtml(m.date)}</td>
-      <td>${escHtml(S1L[m.status1] || m.status1)}</td>
-      <td><select class="hubMissSel" data-i="${i}">
-        <option value="keep">そのまま</option><option value="sold">納車待ち</option>
-        <option value="delivered"${m.lent ? ' disabled' : ''}>納車完了</option></select>${m.lent ? '<div class="diffNote" style="margin:4px 0 0">貸出中の代車・レンタカーのため、納車完了にできません</div>' : ''}</td></tr>`).join('');
-    html += section(`CSVに無い在庫車(${plan.missing.length}台)`,
-      '売れた車を選んでください。「納車待ち」は販売後に納車整備をして後日納車する車(後日 car-app で「納車完了」にすると、car-app がアーカイブします)、「納車完了」は販売済みで直接アーカイブする車です。初期状態は「そのまま」で、何も書き込みません。'
-      + '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="aaLoadBtn" data-bulk="keep">すべてそのまま</button><button type="button" class="aaLoadBtn" data-bulk="sold">すべて納車待ち</button><button type="button" class="aaLoadBtn" data-bulk="delivered">すべて納車完了(貸出中を除く)</button></div>',
-      null, ['車名','色','車台番号','仕入日','今の状態','処理'], rows);
+    const S1L = {undelivered:['店頭未着','#7000FF'], floor:['店頭在庫','#00E676'], loaner:['代車','#FFB300'], rental:['レンタカー','#00E5FF'],
+      listing:['出品中','#00ADEF'], sold:['納車待ち','#FF0060'], delivered:['納車完了','#78909C']};
+    const cars = plan.missing.map((m,i)=>{
+      const [lbl, col] = S1L[m.status1] || S1L.undelivered;
+      const radio = (val, text, color, dis) => `<label class="${dis?'dis':''}"><input type="radio" name="hubMiss-${i}" value="${val}" class="hubMissRadio" data-i="${i}" style="accent-color:${color}"${val==='keep'?' checked':''}${dis?' disabled':''}><span style="color:${color}">${text}</span></label>`;
+      return `<div class="missCar">
+        <div class="missName">${escHtml(m.name || '不明')} ${escHtml(toFullWidth(m.color))}</div>
+        <div class="missMeta"><span>${escHtml(m.vin)} / ${escHtml(m.date)} /</span><span class="missBadge" style="color:${col};border-color:${col}">${lbl}</span>
+          <button type="button" class="missAaBtn" data-i="${i}">🖼 AA画像</button></div>
+        <div class="missRadios">${radio('sold','納車待ち','#FF0060',false)}${radio('delivered','納車完了','#00C853',m.lent)}${radio('keep','そのまま','var(--text-sub)',false)}</div>
+        ${m.lent ? '<p class="diffNote" style="margin:4px 0 0">貸出中の代車・レンタカーのため、納車完了にできません</p>' : ''}
+      </div>`;
+    }).join('');
+    html += `<div class="importSection">
+      <h4>CSVに無い在庫車(${plan.missing.length}台)</h4>
+      <p class="diffNote">アプリにあってCSVにない車両です。初期状態は「そのまま」です。処理する車両だけ選んでください(何も選ばなければ何も書き込みません)。「納車待ち」は販売後に納車整備をして後日納車する車で、後日 car-app で「納車完了」にすると car-app がアーカイブします。「納車完了」は販売済みで直接アーカイブする車です。</p>
+      <div class="missBulk">
+        <button type="button" data-bulk="sold" style="border-color:#FF0060;color:#FF0060">全て納車待ち</button>
+        <button type="button" data-bulk="delivered" style="border-color:#00C853;color:#00C853">全て納車完了</button>
+        <button type="button" data-bulk="keep" style="border-color:var(--border);color:var(--text-sub)">全てそのまま</button>
+      </div>
+      <div>${cars}</div>
+      <p class="diffNote">※「納車完了」はアーカイブへ移動します(貸出中の代車・レンタカーは対象外)</p>
+    </div>`;
   }
   if(plan.aaMismatches.length){
     const rows = plan.aaMismatches.map(d=>`<tr><td>${escHtml(d.name)}</td><td>${escHtml(d.vin)}</td>
@@ -743,10 +801,12 @@ function showHubImportConfirm(plan){
   });
 
   body.querySelectorAll('button[data-bulk]').forEach(b=>{
-    b.onclick = ()=> body.querySelectorAll('.hubMissSel').forEach(sel=>{
-      const opt = Array.from(sel.options).find(o=>o.value === b.dataset.bulk);
-      if(opt && !opt.disabled) sel.value = opt.value; // 貸出中の車は納車完了にならない
+    b.onclick = ()=> body.querySelectorAll(`.hubMissRadio[value="${b.dataset.bulk}"]`).forEach(r=>{
+      if(!r.disabled) r.checked = true; // 貸出中の車は納車完了にならない
     });
+  });
+  body.querySelectorAll('.missAaBtn').forEach(b=>{
+    b.onclick = ()=> showHubAaView(plan.missing[Number(b.dataset.i)]);
   });
   const selectable = plan.infoItems.length + plan.archived.length + plan.missing.length;
   applyBtn.style.display = selectable ? '' : 'none';
@@ -760,8 +820,8 @@ function showHubImportConfirm(plan){
   cancelBtn.onclick = close;
   applyBtn.onclick = async ()=>{
     const pick = (kind, list) => Array.from(body.querySelectorAll(`input[data-kind="${kind}"]:checked`)).map(c=>list[Number(c.dataset.i)]);
-    const missPicked = Array.from(body.querySelectorAll('.hubMissSel')).filter(sel=>sel.value !== 'keep')
-      .map(sel=>({...plan.missing[Number(sel.dataset.i)], action: sel.value}));
+    const missPicked = Array.from(body.querySelectorAll('.hubMissRadio:checked')).filter(r=>r.value !== 'keep')
+      .map(r=>({...plan.missing[Number(r.dataset.i)], action: r.value}));
     const picked = {info: pick('info', plan.infoItems), archived: pick('archived', plan.archived), missing: missPicked};
     if(!picked.info.length && !picked.archived.length && !picked.missing.length){
       msgEl.textContent = '反映するものにチェックを付けるか、処理を選んでください(反映しない場合はキャンセルを押してください)';
