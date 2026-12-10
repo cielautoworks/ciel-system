@@ -208,7 +208,7 @@ body:not(.debugMode) .debugOnly{display:none !important;}
 <header>
 <div class="header-row">
   <div>
-    <h1>広告掲載状況ダッシュボード <span style="font-size:12px;font-weight:400;opacity:.75;">v1.40</span></h1>
+    <h1>広告掲載状況ダッシュボード <span style="font-size:12px;font-weight:400;opacity:.75;">v1.41</span></h1>
     <p>カーセンサー ／ グーネット ／ QuickNetwork（業販） ／ オートサーバー（業販） ／ JUテントリ（業販） の5サイト突合(棚卸一覧は参考照合用)　※データはFirebaseで共有されます</p>
   </div>
   <div style="display:flex;gap:8px;flex-shrink:0;">
@@ -379,7 +379,7 @@ body:not(.debugMode) .debugOnly{display:none !important;}
 </table>
 </div>
 
-<p class="legend">※「掲載」ボタン＝一覧に出す車両かどうかの切替(対象外にすると一覧・件数から外れます。「対象外も含めすべて表示」で確認・元に戻せます)　／　掲載漏れ＝いずれかのサイトで掲載中なのに別サイトで非掲載・未掲載　／　棚卸に該当なし＝車両棚卸一覧にVINが見当たらない車両（売約済みの可能性がありますが棚卸には非売品も混在するため断定はできません。要確認の参考情報です）　／　価格ずれ＝プライシングに価格がある車両は、小売(CS・goo)の値がプライシング総額(車体価格＋10万円)と、業販(Quick・AS・テントリ)の値がプライシング業販価格と1円でも違うこと(違うサイトのセルが色付き)。プライシングに価格が無い車両は、小売2サイト間または業販サイト間の金額不一致　／　走行距離ずれ＝サイト間最大差1,000km以上　／　車検ずれ＝有効期限(年月)がサイト間で不一致。「整備付」と空欄は同じ「日付なし」として扱い、日付ありのサイトと混在する場合はずれとして検知　／　「業販不要」をONにした車両は、QuickNetwork・オートサーバー・JUテントリの未掲載チェックから除外</p>
+<p class="legend">※在庫の車は、店頭未着・納車待ちを一覧に出しません(広告サイトに載っている車は表示し、納車待ちで掲載中なら「納車待ち・掲載中」の印)　／　「掲載」ボタン＝一覧に出す車両かどうかの切替(対象外にすると一覧・件数から外れます。「対象外も含めすべて表示」で確認・元に戻せます)　／　掲載漏れ＝いずれかのサイトで掲載中なのに別サイトで非掲載・未掲載　／　棚卸に該当なし＝車両棚卸一覧にVINが見当たらない車両（売約済みの可能性がありますが棚卸には非売品も混在するため断定はできません。要確認の参考情報です）　／　価格ずれ＝プライシングに価格がある車両は、小売(CS・goo)の値がプライシング総額(車体価格＋10万円)と、業販(Quick・AS・テントリ)の値がプライシング業販価格と1円でも違うこと(違うサイトのセルが色付き)。プライシングに価格が無い車両は、小売2サイト間または業販サイト間の金額不一致　／　走行距離ずれ＝サイト間最大差1,000km以上　／　車検ずれ＝有効期限(年月)がサイト間で不一致。「整備付」と空欄は同じ「日付なし」として扱い、日付ありのサイトと混在する場合はずれとして検知　／　「業販不要」をONにした車両は、QuickNetwork・オートサーバー・JUテントリの未掲載チェックから除外</p>
 
 </div>
 
@@ -475,13 +475,20 @@ async function loadStockTargets(){
     const pricingData = pdSnap.val() || {};
     const out = {};
     const allVins = {};
+    const sold = {}; // 納車待ち(status1:'sold')の車台番号。広告サイトに掲載が残っていれば目印を付ける
     Object.values(stock).forEach(sv=>{
       if(!sv || !sv.vin) return;
       const vin = normVin(sv.vin);
       if(!vin) return;
       allVins[vin] = true; // 対象外も含む全在庫の車台番号(価格の照合で、表記ゆれの車を見つけるために使う)
       if(pricingData[vin]?.retailTarget === false) return;
-      out[vin] = {car_name: sv.name || '', date: sv.date || ''};
+      // 店頭未着(undelivered。status1未設定もcar-appと同じく店頭未着扱い)・納車待ち(sold)は在庫一覧に出さない。
+      // 広告サイトのデータに載っている車は、この指定に関係なく表示する。
+      const status1 = sv.status1 || 'undelivered';
+      if(status1 === 'sold') sold[vin] = true;
+      const hidden = status1 === 'undelivered' || status1 === 'sold';
+      if(hidden && out[vin] && !out[vin].hidden) return;
+      out[vin] = {car_name: sv.name || '', date: sv.date || '', hidden};
     });
     // プライシングの価格(車体価格body・業販価格as。どちらも円)。値のある車両だけ手元に残す。
     const pm = {};
@@ -492,12 +499,14 @@ async function loadStockTargets(){
     });
     stockTargets = out;
     stockAllVins = allVins;
+    soldVins = sold;
     pricingMap = pm;
     return true;
   } catch(err){
     console.error('loadStockTargets error:', err);
     stockTargets = {};
     stockAllVins = {};
+    soldVins = {};
     pricingMap = {};
     return false;
   }
@@ -782,6 +791,7 @@ let lastLoadedLabel = null;
 let stockAllVins = {}; // 在庫(stock)全車両の車台番号(normVin)
 let pricingMap = {};   // プライシングの価格 {normVin: {body, as}}(円)。読み取り専用
 const PRICING_TOTAL_ADD = 100000; // 支払総額 = 車体価格 + この額(pricing.html/pricetag.html/flyer.htmlのTOTAL_ADDと同じ)
+let soldVins = {};     // 納車待ちの在庫車の車台番号
 let stockTargets = {}; // 在庫かつプライシング対象ONの車両(loadStockTargetsで取得。adsDataには保存しない)
 const SITES = ['carsensor','goonet','quicknetwork','autoserver','jutentori'];
 const GYOHAN_ONLY_SITES = ['quicknetwork','autoserver','jutentori'];
@@ -1012,7 +1022,7 @@ function recompute(){
   // その行のプライシング価格を探す。正式な車台番号に加え、元の表記(normVin)や、型式の表記ゆれ
   // (前方一致・同じ製造番号)を含めた在庫の車台番号でも探す。
   // 複数見つかった場合は、在庫の車台番号に一致するものを優先する。
-  function findPricing(vin){
+  function findStockCands(vin){
     const members = membersOf[vin] || [];
     const own = [vin, ...members];
     const stockCands = new Set(own.filter(m => stockAllVins[m]));
@@ -1023,6 +1033,10 @@ function recompute(){
         if(a.prefix && b.prefix && (a.prefix.startsWith(b.prefix) || b.prefix.startsWith(a.prefix))) stockCands.add(sv);
       });
     });
+    return {stockCands, own};
+  }
+  function findPricing(vin){
+    const {stockCands, own} = findStockCands(vin);
     const cands = [...stockCands, ...own];
     for(const c of cands){
       if(pricingMap[c]) return pricingMap[c];
@@ -1033,7 +1047,8 @@ function recompute(){
   // 広告サイトのいずれかにデータがある車両＋在庫かつプライシング対象ONの車両(広告サイト未掲載でも表示する)
   const vinSet = new Set();
   SITES.forEach(s => Object.keys(rawCanon[s]||{}).forEach(v => vinSet.add(v)));
-  Object.keys(targetRecords).forEach(v => vinSet.add(v));
+  // 在庫だけを理由に行を作るのは、店頭未着・納車待ち以外の車(正式な車台番号の決め方は変えない)
+  Object.keys(stockTargets).forEach(v => { if(!stockTargets[v].hidden) vinSet.add(rawCanon.canonicalOf[v] || v); });
 
   rows = [...vinSet].map(vin => {
     const bySite = {};
@@ -1112,12 +1127,14 @@ function recompute(){
     const shufukuCsOnly = shufukuRef == null; // グーネットもスクレイピングも値が無く未確認
     const shufukuDiff = hasManualShufuku && shufukuRef != null && shufukuManual !== shufukuRef; // 手動値が自動取得の値と異なる
 
+    // 納車待ちなのに広告サイトに掲載中(消し忘れの目印)
+    const soldListed = [...findStockCands(vin).stockCands].some(v => soldVins[v]) && SITES.some(st => isActive(st, bySite[st]));
     const flagCount = (allMissing?1:0) + (missing?1:0) + (notInStock?1:0) + (priceMismatch?1:0) + (mileageMismatch?1:0) + (shakenMismatch?1:0);
 
     return {vin, carName, maker, gradeNote, yearDisp, bySite, inStock, notInStock, retailMismatch, gyohanMismatch, priceMismatch, priceMismatchSites, pricingTotal, pricingGyohan,
              mileages, mileageMismatch, shakenNorm, shakenMismatch, skipGyohan, excluded, shiireDate, aaCount,
              shufukuCsv, shufukuCs, shufukuManual, shufukuEffective, shufukuFromCs, shufukuCsOnly, shufukuDiff,
-             allMissing, missing, missingSites: missing ? missingSitesAll : [], flagCount};
+             soldListed, allMissing, missing, missingSites: missing ? missingSitesAll : [], flagCount};
   });
 
   total = activeRows().length;
@@ -1206,6 +1223,7 @@ function shakenSiteCell(site, r){
 
 function flagBadges(r){
   const b = [];
+  if(r.soldListed) b.push('<span class="badge miss">納車待ち・掲載中</span>');
   if(r.allMissing) b.push('<span class="badge miss">全サイト未掲載</span>');
   if(r.missing) b.push(`<span class="badge miss">掲載漏れ: ${r.missingSites.map(s=>SITE_LABEL[s]).join('・')}</span>`);
   if(r.notInStock) b.push(`<span class="badge warn">棚卸に該当なし(要確認)</span>`);
