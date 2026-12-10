@@ -111,7 +111,7 @@ td a{color:var(--sky);}
   header p{display:none;}
   .headerBtn{padding:5px 12px;}
   .wrap{padding:12px 10px 40px;}
-  .tabs button{flex:1;padding:10px 4px;}
+  .tabs button{flex:auto;padding:10px 4px;font-size:13px;white-space:nowrap;}
   h2{font-size:15px;margin:20px 0 8px;}
   .panel{padding:10px;}
   .cards{grid-template-columns:1fr 1fr;gap:8px;}
@@ -149,8 +149,8 @@ td a{color:var(--sky);}
 <header>
 <div class="header-row">
   <div>
-    <h1>分析 <span style="font-size:12px;font-weight:400;opacity:.75;">v1.03</span></h1>
-    <p>CSVを読み込んで集計します。　※売上と在庫はFirebaseで共有されます(カーセンサーは読み込んだ端末内だけ)</p>
+    <h1>分析 <span style="font-size:12px;font-weight:400;opacity:.75;">v1.04</span></h1>
+    <p>CSVを読み込んで集計します。　※売上はFirebaseで共有、在庫はハブの取込結果を表示します(カーセンサーは読み込んだ端末内だけ)</p>
   </div>
   <div style="display:flex;gap:8px;flex-shrink:0;">
     <a class="headerBtn" href="./index.html">🏠 一覧へ</a>
@@ -171,7 +171,7 @@ td a{color:var(--sky);}
 
 <details class="uploadPanel" id="uploadPanel">
   <summary>📂 CSVを読み込んで最新の情報に更新</summary>
-  <p class="sub" style="margin:10px 0 0;">「車両売上一覧」「車両棚卸一覧」と、カーセンサーの「vehicle_history.csv」を、このページのどこにでもドラッグ&amp;ドロップできます(複数まとめて可)。売上一覧は、CSVの「売上日付範囲」の分だけを置き換えます(それ以外の期間は残ります)。棚卸一覧は、まるごと置き換えます。最初の1回は、前年・前々年の売上一覧も読み込んでください。vehicle_history.csv は document\carsensor\output にあり、まるごと置き換えます。ここで読み込んでも在庫の登録はしません(登録はハブで行います)。売上と在庫は、読み込むと自動で保存され、他の端末でも表示されます。</p>
+  <p class="sub" style="margin:10px 0 0;">「車両売上一覧」と、カーセンサーの「vehicle_history.csv」を、このページのどこにでもドラッグ&amp;ドロップできます(複数まとめて可)。売上一覧は、CSVの「売上日付範囲」の分だけを置き換えます(それ以外の期間は残ります)。最初の1回は、前年・前々年の売上一覧も読み込んでください。vehicle_history.csv は document\carsensor\output にあり、まるごと置き換えます。売上は、読み込むと自動で保存され、他の端末でも表示されます。在庫は、ハブで棚卸CSVを取り込むと自動で反映されます(ここでは読み込みません)。</p>
   <div class="dropZone" id="dropZone">📥 CSVをドラッグ&amp;ドロップ、またはクリックして選択</div>
   <input type="file" id="fileInput" accept=".csv" multiple hidden>
 </details>
@@ -203,15 +203,25 @@ td a{color:var(--sky);}
       <div class="panel"><div class="sub">走行距離の帯</div><div id="bk"></div></div>
     </div>
   </div>
-  <h2>在庫(棚卸)</h2>
-  <div class="panel" id="stock"></div>
   <h2>見方と注意</h2>
   <div class="panel note"><ul>
     <li><b>台数の数え方</b>:売上計上日付が属する年・月で数えます。「同じ日付まで比べる」をオンにすると、今年のデータが最後に入った日まで、前年も同じ日付までで比べます。</li>
     <li><b>区分</b>:請求先で分けています。「JU・USS等」=新潟県中古自動車販売商工組合(JU)とUSS。「業販」=そのほかの業者向け。「解体処分」=エコリサイクル・部品取車廃棄。「小売」=上記以外。<b>販路</b>の「直販/業販」は、整備販売ソフトの販売区分です。</li>
     <li>車両売上一覧には原価が入っていないため、粗利は出していません。価格帯は、お客様の支払総額(千円)です。</li>
-    <li>絞り込み(区分・販路・車名・価格帯・年式・走行距離・新中古・月)は、売上の表とグラフに反映されます。在庫には車名の絞り込みだけ反映します。走行距離は、入力のない車を「不明」としています。</li>
+    <li>絞り込み(区分・販路・車名・価格帯・年式・走行距離・新中古・月)は、売上の表とグラフに反映されます。在庫タブには反映しません。走行距離は、入力のない車を「不明」としています。</li>
     <li>お客様の名前・住所・連絡先、車台番号、登録番号は保存しません(名前は区分けに使うだけです)。</li>
+  </ul></div>
+</section>
+
+<!-- ===== タブ: 在庫 ===== -->
+<section id="tab-stock" hidden>
+  <div class="panel" id="stFilter"></div>
+  <div class="panel" id="stock" style="margin-top:12px;"></div>
+  <h2>見方と注意</h2>
+  <div class="panel note"><ul>
+    <li>在庫管理(car-app)の現在の在庫を集計しています。ハブで棚卸CSVを取り込むと反映されます。最新にするには「再読み込み」を押してください。</li>
+    <li><b>納車待ち</b>(売約済みで納車前の車)は、初期状態では在庫に含めます。</li>
+    <li><b>在庫金額</b>は、在庫データの「合計」の金額です。</li>
   </ul></div>
 </section>
 
@@ -270,24 +280,25 @@ $('darkModeToggle').onchange = e => {
 
 /* ========== 保存データ ==========
    sales: [年, 月, 日, 区分, 販路, 車名, 年式, 支払総額(千円), 走行距離, 新車フラグ]
-   stock: {date:[年,月,日], rows:[[在庫日数, 車名, 仕入先区分, 年式, 金額(千円)]]}
+   在庫は保存しない(在庫タブで stock を読んで集計する)。
    個人情報(請求先名など)は保存しない。 */
 const STORE_KEY = 'ciel-analysis-data-v1';
-let DATA = {sales:[], stock:null, updatedAt:null};
+let DATA = {sales:[], updatedAt:null};
 try{
   const saved = JSON.parse(localStorage.getItem(STORE_KEY));
   if(saved && Array.isArray(saved.sales)) DATA = saved;
 }catch(e){}
+delete DATA.stock;  // v1.03までの棚卸CSVのデータは使わない
 
 function saveData(){
   try{ localStorage.setItem(STORE_KEY, JSON.stringify(DATA)); return true; }
   catch(e){ return false; }
 }
 
-/* ========== Firebaseで共有(売上と在庫だけ) ==========
-   書き込み・読み取りは analysisData の下だけ。
-     analysisData/meta = {updatedAt, salesCount, stockDate}   開いた時はここだけ読む
-     analysisData/body = {sales, stock} を gzip+base64 にした文字列   meta が変わった時だけ読む
+/* ========== Firebaseで共有 ==========
+   書き込みは analysisData の下だけ。読み取りは analysisData と stock(在庫タブ)だけ。
+     analysisData/meta = {updatedAt, salesCount}   開いた時はここだけ読む
+     analysisData/body = {sales} を gzip+base64 にした文字列   meta が変わった時だけ読む
    カーセンサーのデータは共有しない。 */
 const BODY_LIMIT = 500 * 1024;
 const firebaseConfig = {
@@ -311,6 +322,7 @@ async function connectCloud(){
   return {
     read: async path => (await D.get(D.ref(db, 'analysisData/' + path))).val(),
     write: value => D.update(D.ref(db, 'analysisData'), value),
+    readStock: async () => (await D.get(D.ref(db, 'stock'))).val(),
   };
 }
 const withTimeout = p => Promise.race([p, new Promise((_,reject) => setTimeout(() => reject(new Error('通信がタイムアウトしました')), 20000))]);
@@ -336,11 +348,7 @@ function cleanBody(o){
   const n = v => Number(v) || 0;
   const sales = (Array.isArray(o && o.sales) ? o.sales : []).map(r =>
     [n(r[0]), n(r[1]), n(r[2]), [0,1,2,3].includes(r[3]) ? r[3] : 3, r[4] ? 1 : 0, String(r[5]), n(r[6]), n(r[7]), n(r[8]), r[9] ? 1 : 0]);
-  const st = o && o.stock;
-  const stock = st && Array.isArray(st.rows) && Array.isArray(st.date)
-    ? {date:[n(st.date[0]), n(st.date[1]), n(st.date[2])], rows:st.rows.map(r => [n(r[0]), String(r[1]), String(r[2]), n(r[3]), n(r[4])])}
-    : null;
-  return {sales, stock};
+  return {sales};
 }
 
 let cloudNote = '';
@@ -357,20 +365,18 @@ async function pullCloud(){
   if(meta && meta.updatedAt !== DATA.cloudAt){
     const body = cleanBody(await unpack(await withTimeout(cloud.read('body'))));
     const lost = DATA.dirty;
-    DATA = {sales:body.sales, stock:body.stock, updatedAt:meta.updatedAt, cloudAt:meta.updatedAt, dirty:false};
+    DATA = {sales:body.sales, updatedAt:meta.updatedAt, cloudAt:meta.updatedAt, dirty:false};
     saveData(); resetState(); renderAll();
     if(lost) showStatus('共有できていなかった取込がありましたが、別の端末の新しいデータに置き換えました。必要ならCSVをもう一度読み込んでください。', true);
   }
   return meta;
 }
 async function pushCloud(){
-  if(!DATA.sales.length && !DATA.stock) return;
+  if(!DATA.sales.length) return;
   const cloud = await getCloud();
-  const body = await pack({sales:DATA.sales, stock:DATA.stock});
+  const body = await pack({sales:DATA.sales});
   if(body.length > BODY_LIMIT) throw new Error('データが500KBを超えたため共有していません。管理担当に相談してください');
-  const d = DATA.stock && DATA.stock.date;
-  const meta = {updatedAt:Date.now(), salesCount:DATA.sales.length,
-    stockDate:d ? `${d[0]}-${String(d[1]).padStart(2,'0')}-${String(d[2]).padStart(2,'0')}` : null};
+  const meta = {updatedAt:Date.now(), salesCount:DATA.sales.length};
   await withTimeout(cloud.write({meta, body}));
   DATA.cloudAt = meta.updatedAt;
   DATA.dirty = false;
@@ -437,7 +443,7 @@ function groupOf(billTo, kubun){
   return 3;  // 小売
 }
 
-/* CSV1ファイルを解析して {type:'sales'|'stock', ...} を返す */
+/* CSV1ファイルを解析して {type:'sales'|'market'|'stockcsv', ...} を返す */
 function readCsvFile(name, buf){
   const rows = parseCsv(decodeCsv(buf));
   if(['url','car_key','shop_name','first_seen','last_seen','status'].every(k => (rows[0] || []).includes(k))){
@@ -447,15 +453,15 @@ function readCsvFile(name, buf){
   for(let i=0; i<Math.min(rows.length, 40); i++){
     const r = rows[i];
     if(['売上計上日付','車名','請求先名','販売区分名','支払総額'].every(k => r.includes(k))){ head = i; type = 'sales'; break; }
-    if(['仕入日','車名','仕入先名','合計'].every(k => r.includes(k))){ head = i; type = 'stock'; break; }
+    if(['仕入日','車名','仕入先名','合計'].every(k => r.includes(k)))return {type:'stockcsv', name};
   }
-  if(!type) throw new Error('車両売上一覧・車両棚卸一覧・vehicle_history のどれでもありません');
+  if(!type) throw new Error('車両売上一覧・vehicle_history のどちらでもありません');
   const idx = {}; rows[head].forEach((h,i) => { idx[h] = i; });
   const get = (r,k) => idx[k] == null ? '' : (r[idx[k]] || '');
   const preamble = label => { const r = rows.slice(0, head).find(r => r[0] === label); return r ? r[1] : ''; };
   const body = rows.slice(head + 1);
 
-  if(type === 'sales'){
+  {
     const out = [];
     body.forEach(r => {
       const d = eraDate(get(r,'売上計上日付'));
@@ -474,21 +480,6 @@ function readCsvFile(name, buf){
     return {type, name, rows:out, from, to, last:Math.max(...keys)};
   }
 
-  const date = eraDatesJp(preamble('棚卸日条件'))[0];
-  if(!date) throw new Error('棚卸日が読み取れません');
-  const base = Date.UTC(date[0], date[1]-1, date[2]);
-  const out = [];
-  body.forEach(r => {
-    const bought = eraDate(get(r,'仕入日'));
-    if(!bought) return;
-    const v = nk(get(r,'仕入先名'));
-    const vg = v.includes('USS新潟') ? 'USS新潟' : v.includes('商工組合') ? 'JU' : v.includes('TAA') ? 'TAA' : 'その他(買取等)';
-    const yr = eraDate(get(r,'年式')), cost = num(get(r,'合計'));
-    out.push([Math.round((base - Date.UTC(bought[0], bought[1]-1, bought[2]))/86400000),
-      carName(get(r,'車名')), vg, yr ? yr[0] : 0, cost != null ? Math.round(cost/1000) : 0]);
-  });
-  if(!out.length) throw new Error('在庫の行がありません');
-  return {type, name, rows:out, date};
 }
 
 function showStatus(text, isError){
@@ -507,11 +498,10 @@ async function importNow(files){
     catch(e){ errors.push(`${f.name}: ${e.message}`); }
   }
   // まとめて読み込んだ時は、新しい内容が後に反映されるように並べる
-  parsed.sort((a,b) => a.type === 'sales' && b.type === 'sales' ? (a.last - b.last) || (a.rows.length - b.rows.length)
-    : a.type === 'stock' && b.type === 'stock' ? dkey(a.date) - dkey(b.date) : 0);
+  parsed.sort((a,b) => a.type === 'sales' && b.type === 'sales' ? (a.last - b.last) || (a.rows.length - b.rows.length) : 0);
 
   let cloudOk = true;
-  if(parsed.some(p => p.type !== 'market')){
+  if(parsed.some(p => p.type === 'sales')){
     try{ await pullCloud(); }
     catch(e){ cloudOk = false; }
   }
@@ -529,7 +519,10 @@ async function importNow(files){
       changed = true;
       continue;
     }
-    if(p.type === 'sales'){
+    if(p.type === 'stockcsv'){
+      messages.push(`ℹ ${p.name}: 在庫は自動でハブの取込結果を使います。ハブで取り込んでください。`);
+      continue;
+    }
       const inRange = r => dkey(r) >= p.from && dkey(r) <= p.to;
       const old = DATA.sales.filter(inRange).length;
       if(p.rows.length < old && !confirm(`${p.name}\nこの期間の保存データは${old}件ですが、このCSVは${p.rows.length}件です。\n古いCSVではありませんか? このまま置き換えますか?`)){
@@ -537,13 +530,6 @@ async function importNow(files){
       }
       DATA.sales = DATA.sales.filter(r => !inRange(r)).concat(p.rows).sort((a,b) => dkey(a) - dkey(b));
       messages.push(`✅ ${p.name}: 売上 ${p.rows.length}件(置き換え前 ${old}件)`);
-    }else{
-      if(DATA.stock && dkey(p.date) < dkey(DATA.stock.date) && !confirm(`${p.name}\n保存中の棚卸(${dstr(DATA.stock.date)})より古い日付です。置き換えますか?`)){
-        messages.push(`${p.name}: 取り込みを中止しました`); continue;
-      }
-      DATA.stock = {date:p.date, rows:p.rows};
-      messages.push(`✅ ${p.name}: 在庫 ${p.rows.length}台(${dstr(p.date)}の棚卸)`);
-    }
     changed = smallChanged = true;
   }
   if(smallChanged){
@@ -554,7 +540,7 @@ async function importNow(files){
     try{
       if(!cloudOk) throw new Error('共有データに接続できません');
       await pushCloud();
-      messages.push('☁ 売上と在庫を共有保存しました(他の端末でも表示されます)');
+      messages.push('☁ 売上を共有保存しました(他の端末でも表示されます)');
       cloudNote = '共有済み';
     }catch(e){
       errors.push(`共有保存できませんでした(${e.message})。この端末には保存しています。通信を確認してから開き直すと保存し直します。`);
@@ -579,8 +565,8 @@ window.addEventListener('drop', e => {
 $('dropZone').onclick = () => $('fileInput').click();
 $('fileInput').onchange = e => { importFiles([...e.target.files]); e.target.value = ''; };
 $('clearBtn').onclick = () => {
-  if(!confirm('この端末に保存した分析データを消去します。よろしいですか?\n(元のCSVと、共有している売上・在庫は消えません。次に開くと共有データを読み込みます)')) return;
-  DATA = {sales:[], stock:null, updatedAt:null};
+  if(!confirm('この端末に保存した分析データを消去します。よろしいですか?\n(元のCSVと、共有している売上は消えません。次に開くと共有データを読み込みます)')) return;
+  DATA = {sales:[], updatedAt:null};
   MARKET = null;
   try{ localStorage.removeItem(STORE_KEY); }catch(e){}
   idb('readwrite', s => s.delete('market')).catch(() => {});
@@ -593,7 +579,6 @@ function renderDataInfo(){
   if(DATA.sales.length){
     parts.push(`売上 ${dstr(DATA.sales[0])}〜${dstr(DATA.sales[DATA.sales.length-1])}(${fmt(DATA.sales.length)}件)`);
   }
-  if(DATA.stock) parts.push(`在庫 ${dstr(DATA.stock.date)}の棚卸(${DATA.stock.rows.length}台)`);
   if(MARKET) parts.push(`カーセンサー ${dayStr(MARKET.asOf)}まで(${fmt(MARKET.rows.length)}台)`);
   if(DATA.updatedAt) parts.push(`最終取込 ${new Date(DATA.updatedAt).toLocaleString('ja-JP')}`);
   $('clearBtn').hidden = !parts.length;
@@ -805,22 +790,81 @@ function hbar(label, a, b, max){
   return `<div class="hb"><div>${label}</div><div class="tr"><div class="bar">${segments(a, STACK, GC, GN, max)}</div><div class="bar old">${segments(b, STACK, GC, GN, max)}</div></div><div class="n">${sum(a)}台 / 前年${sum(b)}台</div></div>`;
 }
 
+/* ========== タブ: 在庫(car-app の stock を読み取り専用で集計) ========== */
+let STOCK = null, stockLoading = false, stockError = '';
+let SF = {sold:true, name:''};
+
+function supplierGroup(sup){
+  const v = nk(sup);
+  return v.includes('USS新潟') ? 'USS新潟' : v.includes('商工組合') ? 'JU' : v.includes('TAA') ? 'TAA' : 'その他(買取等)';
+}
+function ymd(x){
+  const m = /^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/.exec(x || '');
+  return m ? [+m[1], +m[2], +m[3]] : eraDate(x);
+}
+function toStockRows(val, today){
+  return Object.values(val || {}).filter(c => c && c.status1 !== 'delivered').map(c => {
+    const bought = ymd(c.date), year = ymd(c.year), cost = num(c.total);
+    return {age:bought ? Math.round((today - Date.UTC(bought[0], bought[1]-1, bought[2])) / 86400000) : null,
+      name:carName(String(c.name || '')), sup:supplierGroup(String(c.sup || '')), year:year ? year[0] : 0,
+      cost:cost === null ? null : cost / 1000, sold:c.status1 === 'sold'};
+  });
+}
+async function loadStock(){
+  if(stockLoading) return;
+  stockLoading = true; stockError = ''; drawStock();
+  try{
+    const val = await withTimeout((await getCloud()).readStock());
+    const n = new Date();
+    STOCK = {date:[n.getFullYear(), n.getMonth()+1, n.getDate()],
+      rows:toStockRows(val, Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()))};
+  }catch(e){
+    stockError = '在庫を読み込めませんでした。通信を確認して「再読み込み」を押してください。';
+  }
+  stockLoading = false; drawStock();
+}
+function updateStock(){
+  if(!STOCK && !stockLoading && !stockError) loadStock();
+  else drawStock();
+}
+
+function stockFilters(){
+  const fb = $('stFilter'); fb.innerHTML = '';
+  const r = el('div', {className:'frow'});
+  const waiting = STOCK ? STOCK.rows.filter(x => x.sold).length : 0;
+  r.appendChild(pill(`納車待ちを含める(${waiting}台)`, SF.sold, () => { SF.sold = !SF.sold; drawStock(); }));
+  const s = el('select');
+  s.appendChild(el('option', {value:'', textContent:'すべての車種'}));
+  const counts = Object.create(null);
+  (STOCK ? STOCK.rows : []).forEach(x => { counts[x.name] = (counts[x.name] || 0) + 1; });
+  Object.entries(counts).sort((a,b) => b[1]-a[1]).forEach(([n,c]) => s.appendChild(el('option', {value:n, textContent:`${n}(${c})`, selected:SF.name === n})));
+  s.onchange = () => { SF.name = s.value; drawStock(); };
+  r.appendChild(s);
+  const b = el('button', {className:'btn', textContent:stockLoading ? '読み込み中…' : '再読み込み', disabled:stockLoading});
+  b.onclick = loadStock;
+  r.appendChild(b);
+  fb.appendChild(r);
+}
 function drawStock(){
-  if(!DATA.stock){ $('stock').innerHTML = '<div class="sub">車両棚卸一覧のCSVを読み込むと、ここに表示されます。</div>'; return; }
-  const st = DATA.stock.rows.filter(s => !S.names.size || S.names.has(s[1]));
-  const d = DATA.stock.date;
+  stockFilters();
+  const box = $('stock');
+  const error = stockError ? `<div class="sub" style="color:var(--danger-text)">${stockError}</div>` : '';
+  if(!STOCK){ box.innerHTML = error || '<div class="sub">在庫を読み込んでいます…</div>'; return; }
+  const st = STOCK.rows.filter(x => (SF.sold || !x.sold) && (!SF.name || x.name === SF.name));
+  const d = STOCK.date;
   const AB = [[-1e9,30,'〜30日'],[31,60,'31〜60日'],[61,90,'61〜90日'],[91,180,'91〜180日'],[181,365,'181〜365日'],[366,730,'1〜2年'],[731,1e9,'2年超']];
   const SN = ['JU','USS新潟','TAA','その他(買取等)'], SC = ['var(--s-ju)','var(--s-uss)','var(--s-taa)','var(--s-other)'];
-  const inBand = AB.map(b => st.filter(s => s[0] >= b[0] && s[0] <= b[1]));
-  const ac = inBand.map(x => x.length);
-  const mx = Math.max(1, ...ac);
-  const count = i => { const o = Object.create(null); st.forEach(s => { o[s[i]] = (o[s[i]] || 0) + 1; }); return Object.entries(o).sort((a,b) => b[1]-a[1]); };
-  const median = st.length ? st.map(s => s[0]).sort((a,b) => a-b)[Math.floor(st.length/2)] : 0;
-  const list = entries => entries.map(([k,v]) => `<div>${esc(k)}:${v}台</div>`).join('');
-  $('stock').innerHTML =
-    `<div class="sub">${d[0]}年${d[1]}月${d[2]}日の棚卸/在庫 <b>${st.length}台</b>、在庫金額 <b>${fmt(st.reduce((s,x) => s + x[4], 0))}千円</b>、仕入からの日数の中央値 ${median}日</div>` +
-    `<div class="cols" style="margin-top:8px"><div>${AB.map((b,i) => `<div class="hb"><div>${b[2]}</div><div class="tr"><div class="bar">${segments(SN.map(n => inBand[i].filter(s => s[2] === n).length), [0,1,2,3], SC, SN, mx)}</div></div><div class="n">${ac[i]}台</div></div>`).join('')}</div>` +
-    `<div><div class="sub">仕入先(色は左の棒の内訳)</div>${count(2).map(([k,v]) => `<div>${legendItem(esc(k), SC[SN.indexOf(k)])}:${v}台</div>`).join('')}<div class="sub" style="margin-top:8px">車名の多い順</div>${list(count(1).slice(0,8))}</div></div>`;
+  const dated = st.filter(x => x.age !== null);
+  const inBand = AB.map(b => dated.filter(x => x.age >= b[0] && x.age <= b[1]));
+  const mx = Math.max(1, ...inBand.map(x => x.length));
+  const count = key => { const o = Object.create(null); st.forEach(x => { o[x[key]] = (o[x[key]] || 0) + 1; }); return Object.entries(o).sort((a,b) => b[1]-a[1]); };
+  const med = median(dated.map(x => x.age));
+  const noCost = st.filter(x => x.cost === null).length;
+  box.innerHTML = error +
+    `<div class="sub">${d[0]}年${d[1]}月${d[2]}日時点の在庫/<b>${st.length}台</b>、在庫金額 <b>${fmt(st.reduce((s,x) => s + (x.cost || 0), 0))}千円</b>、仕入からの日数の中央値 ${med === null ? '−' : Math.round(med)}日` +
+    (noCost ? `/金額が未入力 ${noCost}台` : '') + (st.length > dated.length ? `/仕入日が不明 ${st.length - dated.length}台` : '') + '</div>' +
+    `<div class="cols" style="margin-top:8px"><div>${AB.map((b,i) => `<div class="hb"><div>${b[2]}</div><div class="tr"><div class="bar">${segments(SN.map(n => inBand[i].filter(x => x.sup === n).length), [0,1,2,3], SC, SN, mx)}</div></div><div class="n">${inBand[i].length}台</div></div>`).join('')}</div>` +
+    `<div><div class="sub">仕入先(色は左の棒の内訳)</div>${count('sup').map(([k,v]) => `<div>${legendItem(esc(k), SC[SN.indexOf(k)])}:${v}台</div>`).join('')}<div class="sub" style="margin-top:8px">車名の多い順</div>${count('name').slice(0,8).map(([k,v]) => `<div>${esc(k)}:${v}台</div>`).join('')}</div></div>`;
 }
 
 function updateSales(){
@@ -828,7 +872,6 @@ function updateSales(){
   $('salesEmpty').hidden = has;
   $('salesBody').hidden = !has;
   if(has){ renderFilters(); select(); drawSales(); }
-  drawStock();
   labelTables();
 }
 
@@ -1063,6 +1106,7 @@ document.querySelectorAll('.filterToggle').forEach(b => {
    分析ページを増やすときは、<section id="tab-xxx"> を追加して、ここに1行足す。 */
 const TABS = [
   {id:'sales', label:'売上台数', render:updateSales},
+  {id:'stock', label:'在庫', render:updateStock},
   {id:'market', label:'カーセンサー市場', render:updateMarket},
 ];
 let currentTab = TABS.find(t => '#'+t.id === location.hash) || TABS[0];
@@ -1085,7 +1129,7 @@ renderAll();
 syncOnOpen();
 idb('readonly', s => s.get('market')).catch(() => null).then(m => {
   if(m && !MARKET){ MARKET = m; renderAll(); }
-  $('uploadPanel').open = !DATA.sales.length && !DATA.stock && !MARKET;
+  $('uploadPanel').open = !DATA.sales.length && !MARKET;
 });
 </script>
 </body>
