@@ -39,7 +39,7 @@ const firebaseConfig = {
 
 | ノード | 主な書き込み元 | その他の書き込み(実態) | 読取専用で参照するツール | 内容 |
 |---|---|---|---|---|
-| `stock/{id}` | car-app | ハブ(棚卸CSVで未登録車を新規登録。登録済みの車は、`price, total` をCSVの値で自動上書きし、`color, name, year, shaken, sup, date` は確認画面で承認した項目に限り項目単位で更新。空欄・0円では上書きしない。`vin` とcar-app専用項目は書かない) | ads.html(在庫一覧。v1.33〜)、ju-history.html、pricetag.html、flyer.html(掲載車両の選択) | 在庫車両。フィールド例: `id, vin, name, color, year, shaken, sup, date, price, total, regNo, status1, status2, memo`。car-appはこのほか `cleaned, photographed, maintained, needsParts, isLoaner, addedAt, displayNote, deliveryClean, deliveryMaint, docDone` も持つ |
+| `stock/{id}` | car-app | ハブ(棚卸CSVで未登録車を新規登録。登録済みの車は、`price, total` をCSVの値で自動上書きし、`color, name, year, shaken, sup, date` は確認画面で承認した項目に限り項目単位で更新。空欄・0円では上書きしない。`vin` とcar-app専用項目は書かない) | ads.html(在庫一覧。v1.33〜)、ju-history.html、pricetag.html、flyer.html(掲載車両の選択)、analysis.html(在庫の集計。在庫タブを開いた時に get で読む) | 在庫車両。フィールド例: `id, vin, name, color, year, shaken, sup, date, price, total, regNo, status1, status2, memo`。car-appはこのほか `cleaned, photographed, maintained, needsParts, isLoaner, addedAt, displayNote, deliveryClean, deliveryMaint, docDone` も持つ |
 | `stockArchive/{id}` | car-app | ハブ(売約確認で「納車完了」を選んだ車をアーカイブ。下の「売約確認」参照) | ハブ、ju-history.html、pricing.html | 納車済みアーカイブ(stockと同形式＋`archivedAt`) |
 | `cars/{id}` | car-app | ハブ(アーカイブした車を `stockId` に持つ代車・レンタカー登録を削除) | - | 代車・レンタカー。`stockId`経由でstockを都度参照(vin・colorは持たない) |
 | `juHistory/{normVin}/{source_kai_shuppinNo}` | ju-history.html | pricing.html(精算書CSV取込) | ハブ、pricing.html | オークション出品・落札履歴。フィールド例: `source, kai, date, shuppinNo, carName, grade, nendo, category('shuppin'|'rakusatsu'), status, pref, sharyDai, recycle, shuppinRyo, seiyakuRyo, rakusatsuRyo, jizei, maxBid` |
@@ -57,7 +57,7 @@ const firebaseConfig = {
 | `flyerCarPhotos/{normVin}` | flyer.html | - | - | チラシ用の背景透過車両画像(1台1枚)。`{name, data:Base64(WebP/PNG・縮小済み), ua}`。AA画像(`aaPhotos`)とは別物 |
 | `flyerCarPhotoIndex/{normVin}` | flyer.html | - | - | `flyerCarPhotos` に画像があるかの目印 `{ua}`(一覧表示用に軽く読むため) |
 | `carsensorRestoration` | カーセンサーのスクレイピング(python フォルダの carsensor 系スクリプト。carsensor_daily.bat から毎朝実行。このリポジトリの外) | - | ads.html | カーセンサー掲載中の自社車両の修復歴。`{updatedAt, items:{<URLの物件ID>:{total(支払総額・円), year, mileage(km), color, restoration('あり'\|'なし'), url, fetchedAt}}}`。毎朝、自社分だけでノード全体を置き換える(書き込み元はスクレイピングのみ)。値の形式: updatedAt・fetchedAt はミリ秒の数値。total は円の整数(84.8万円→848000、四捨五入で誤差を避ける)。mileage は km の整数(13.9万km→139000)で、取れない場合は 0 にせず null か省略。year は西暦4桁の文字列。color はページ表記のまま(全角可)、空欄なら空文字。ads.html は総額・走行距離を1,000単位に丸めて照合する。車台番号を持たないため、ads.html は 支払総額・年式・走行距離・色 の4項目でカーセンサーの行と突き合わせ、修復歴の「候補」として表示する(優先順位: 手動設定 > グーネット > このノード。manualShufuku へ自動で書き込まない) |
-| `analysisData/meta`, `analysisData/body` | analysis.html | - | - | 分析用データ(2026-12-08追加)。他の端末で同じ分析を見るために保存する。`meta={updatedAt, salesCount, stockDate}`。`body` = 売上と在庫の最小限の項目(日付・区分・車名・年式・支払総額・走行距離、在庫日数・仕入先区分・在庫金額の合計)を gzip+base64 にした文字列。顧客の個人情報・車台番号は含まない。開いた時は meta だけを get で読み、updatedAt が変わった時だけ body を読む(常時購読しない)。meta と body は1回の update で同時に書く |
+| `analysisData/meta`, `analysisData/body` | analysis.html | - | - | 分析用データ(2026-12-08追加)。他の端末で同じ分析を見るために保存する。`meta={updatedAt, salesCount, stockDate}`。`body` = 売上の最小限の項目(日付・区分・車名・年式・支払総額・走行距離)を gzip+base64 にした文字列(在庫は2026-12-10から `stock` を直接読むため、body から外す)。顧客の個人情報・車台番号は含まない。開いた時は meta だけを get で読み、updatedAt が変わった時だけ body を読む(常時購読しない)。meta と body は1回の update で同時に書く |
 | `newsLog` | car-app | ハブ(棚卸CSVでの新規登録・売約確認の通知) | - | 変更履歴(car-appが3ヶ月より古いものを自動削除) |
 | `inspections`, `inspectionPhotos`, `loanHistories` | car-app | - | - | car-app専用(点検シート・貸出履歴) |
 | `listings`, `listingPhotos` | (廃止) | - | car-app(読取・削除のみ) | v1.90で廃止した旧方式の残り |
@@ -130,7 +130,7 @@ function normVin(v){ return (v||'').replace(/\s+/g,'').toUpperCase(); }
 | `pricing.html` | `cielautoworks/ciel-system` | `pricing.html` |
 | `pricetag.html` | `cielautoworks/ciel-system` | `pricetag.html`(2026-10-16にGitHub上の存在を確認済み) |
 | `flyer.html` | `cielautoworks/ciel-system` | `flyer.html`(チラシ作成。2026-10-20新規。ハブにリンクあり) |
-| `analysis.html` | `cielautoworks/ciel-system` | `analysis.html`(分析。2026-12-08 v1.00。ハブに「分析」リンク。売上台数ダッシュボード: 売上・棚卸のCSVをブラウザ内で集計する。他の端末と共有する分析データだけを自分専用ノード `analysisData` に保存し、他のノードは読み書きしない。カーセンサー市場のデータはブラウザ内だけに保存) |
+| `analysis.html` | `cielautoworks/ciel-system` | `analysis.html`(分析。2026-12-08 v1.00。ハブに「分析」リンク。売上台数ダッシュボード: 売上・棚卸のCSVをブラウザ内で集計する。他の端末と共有する分析データだけを自分専用ノード `analysisData` に保存する。在庫の集計は `stock` を読み取り専用で読む(2026-12-10〜。棚卸CSVは不要)。それ以外のノードは読み書きしない。カーセンサー市場のデータはブラウザ内だけに保存) |
 
 既知の未対応事項: `ciel-system`リポジトリ内に、正しい`ju-history.html`とは別にハイフンなしの`juhistory.html`という重複ファイルが存在する(過去のリネームミスの残骸)。削除は破壊的操作のため未実施。
 
