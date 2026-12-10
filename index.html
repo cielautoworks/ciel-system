@@ -81,6 +81,7 @@ table.diffTable tr.infoCarFirst td{border-top:2px solid var(--border);}
 .importSection{margin-top:20px;}
 .importSection h4{margin:0 0 6px;font-size:13.5px;color:var(--text);}
 .importScroll{overflow-x:auto;}
+#hubCsvStatus{white-space:pre-line;}
 .missCar{padding:10px 0;border-bottom:1px solid var(--border);}
 .missCar .missName{font-weight:700;font-size:14px;}
 .missCar .missMeta{font-size:11.5px;color:var(--text-muted);margin:3px 0 7px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
@@ -153,7 +154,7 @@ html[data-theme="dark"] .aaUploadStatus.err{color:#ff6b6b;}
 <header>
 <div class="header-row">
   <div>
-    <h1>Ciel System <span style="font-size:12px;font-weight:400;opacity:.75;">v1.15</span></h1>
+    <h1>Ciel System <span style="font-size:12px;font-weight:400;opacity:.75;">v1.16</span></h1>
     <p>シエルオートワークス 業務ツール一覧</p>
   </div>
   <button class="settingsBtn" id="settingsBtn">⚙ 設定</button>
@@ -225,13 +226,13 @@ html[data-theme="dark"] .aaUploadStatus.err{color:#ff6b6b;}
 
 <div class="section-label">車両登録</div>
 <div class="aaUploadCard">
-  <h2 class="aaUploadTitle">📋 車両登録・更新(棚卸CSV)</h2>
-  <p class="aaUploadDesc">棚卸CSVの取込はこの画面で行います。未登録の車は、car-appの在庫(stock)と広告管理の棚卸データに自動で新規登録します。登録済みの車の情報の変更、原価(税抜仕入金額)、納車済みアーカイブにある車の再登録は、確認画面でチェックしたものだけを「適用」でまとめて反映します。CSVが空欄・0円の項目は、今の値を書き換えません。</p>
+  <h2 class="aaUploadTitle">📋 CSV取込(棚卸CSV・売上CSV)</h2>
+  <p class="aaUploadDesc">棚卸CSVの取込はこの画面で行います。未登録の車は、car-appの在庫(stock)と広告管理の棚卸データに自動で新規登録します。登録済みの車の情報の変更、原価(税抜仕入金額)、納車済みアーカイブにある車の再登録は、確認画面でチェックしたものだけを「適用」でまとめて反映します。CSVが空欄・0円の項目は、今の値を書き換えません。<br>売上CSV(車両売上一覧)もここに入れると分析に反映します(CSVの売上日付範囲の期間だけを置き換えます。在庫には何も書きません)。ファイルはまとめて入れられます(棚卸CSVは1ファイルずつ)。</p>
   <div class="csvDropZone" id="hubCsvDropZone">
     <div style="font-size:22px;margin-bottom:6px">📄</div>
-    <p style="font-size:12px">棚卸CSVをドラッグ&ドロップ、またはクリックして選択</p>
+    <p style="font-size:12px">棚卸CSV・売上CSVをドラッグ&ドロップ、またはクリックして選択</p>
   </div>
-  <input type="file" id="hubCsvFileInput" accept=".csv" style="display:none">
+  <input type="file" id="hubCsvFileInput" accept=".csv" multiple style="display:none">
   <div class="aaUploadStatus" id="hubCsvStatus"></div>
 </div>
 
@@ -631,6 +632,183 @@ function setHubCsvStatus(msg, cls){
   el.className = 'aaUploadStatus' + (cls ? ' '+cls : '');
 }
 
+/* ===== 売上CSV(車両売上一覧)→ 分析(analysisData) =====
+   analysis.html v1.04 の解析・保存形式をそのまま移植(analysis.htmlがそのまま読めることが条件)。
+   保存するのは日付・区分・車名・年式・支払総額・走行距離などの最小限の項目だけで、顧客名・電話・住所・車台番号は保存しない。
+   書き込むのは analysisData/meta と body だけ */
+const SALES = (()=>{
+const BODY_LIMIT = 500 * 1024;
+function decodeCsv(buf){
+  try{ return new TextDecoder('utf-8', {fatal:true}).decode(buf).replace(/^﻿/, ''); }
+  catch(e){ return new TextDecoder('shift_jis').decode(buf); }
+}
+function parseCsv(text){
+  const rows = []; let row = [], cell = '', q = false;
+  for(let i=0; i<text.length; i++){
+    const c = text[i];
+    if(q){
+      if(c === '"'){ if(text[i+1] === '"'){ cell += '"'; i++; } else q = false; }
+      else cell += c;
+    }else if(c === '"') q = true;
+    else if(c === ','){ row.push(cell); cell = ''; }
+    else if(c === '\n'){ row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if(c !== '\r') cell += c;
+  }
+  if(cell !== '' || row.length){ row.push(cell); rows.push(row); }
+  return rows;
+}
+const nk = x => (x || '').normalize('NFKC');
+const ERA = {'令和':2018, '平成':1988};
+function eraDate(x){
+  const m = /^(令和|平成)(\d+)\/(\d+)\/(\d+)/.exec(x || '');
+  return m ? [ERA[m[1]] + Number(m[2]), Number(m[3]), Number(m[4])] : null;
+}
+function eraDatesJp(x){  // 「令和08年1月1日～…」形式
+  return [...String(x || '').matchAll(/(令和|平成)(\d+)年(\d+)月(\d+)日/g)]
+    .map(m => [ERA[m[1]] + Number(m[2]), Number(m[3]), Number(m[4])]);
+}
+const dkey = d => d[0]*10000 + d[1]*100 + d[2];
+const dstr = d => `${d[0]}/${d[1]}/${d[2]}`;
+function num(x){
+  const s = String(x || '').replace(/,/g, '').trim();
+  const n = Number(s);
+  return s !== '' && Number.isFinite(n) ? n : null;
+}
+function carName(x){ const s = nk(x).trim(); return s ? s.split(/\s+/)[0] : '(不明)'; }
+
+function groupOf(billTo, kubun){
+  const nm = nk(billTo);
+  if(nm.includes('エコリサイクル') || nm.includes('部品取車廃棄')) return 2;  // 解体処分
+  if(nm.includes('商工組合') || nm.toUpperCase().includes('USS')) return 0;     // JU・USS等
+  if(kubun === '業販') return 1;
+  return 3;  // 小売
+}
+
+async function pack(obj){
+  const stream = new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream('gzip'));
+  const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+  let s = '';
+  for(let i=0; i<bytes.length; i+=0x8000) s += String.fromCharCode(...bytes.subarray(i, i+0x8000));
+  return btoa(s);
+}
+async function unpack(text){
+  const bytes = Uint8Array.from(atob(text), c => c.charCodeAt(0));
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return JSON.parse(await new Response(stream).text());
+}
+/* 受け取った値は、数値と文字列にそろえてから使う(画面にそのまま埋め込むため) */
+function cleanBody(o){
+  const n = v => Number(v) || 0;
+  const sales = (Array.isArray(o && o.sales) ? o.sales : []).map(r =>
+    [n(r[0]), n(r[1]), n(r[2]), [0,1,2,3].includes(r[3]) ? r[3] : 3, r[4] ? 1 : 0, String(r[5]), n(r[6]), n(r[7]), n(r[8]), r[9] ? 1 : 0]);
+  return {sales};
+}
+
+/* 売上CSVなら {name, rows, from, to, last}、そうでなければ null */
+function read(name, buf){
+  const rows = parseCsv(decodeCsv(buf));
+  const head = rows.slice(0, 40).findIndex(r => ['売上計上日付','車名','請求先名','販売区分名','支払総額'].every(k => r.includes(k)));
+  if(head < 0) return null;
+  const idx = {}; rows[head].forEach((h,i) => { idx[h] = i; });
+  const get = (r,k) => idx[k] == null ? '' : (r[idx[k]] || '');
+  const preamble = label => { const r = rows.slice(0, head).find(r => r[0] === label); return r ? r[1] : ''; };
+  const body = rows.slice(head + 1);
+    const out = [];
+    body.forEach(r => {
+      const d = eraDate(get(r,'売上計上日付'));
+      if(!d) return;
+      const pay = num(get(r,'支払総額')), km = num(get(r,'走行距離')), yr = num(get(r,'年式年'));
+      out.push([d[0], d[1], d[2], groupOf(get(r,'請求先名'), get(r,'販売区分名')),
+        get(r,'販売区分名') === '直販' ? 0 : 1, carName(get(r,'車名')),
+        yr ? Math.trunc(yr) : 0, pay != null ? Math.round(pay/1000) : 0,
+        km > 0 ? Math.trunc(km) : 0, get(r,'新中古区分名') === '新車' ? 1 : 0]);
+    });
+    if(!out.length) throw new Error('売上の行がありません');
+    const range = eraDatesJp(preamble('売上日付範囲'));
+    const keys = out.map(dkey);
+    const from = range.length === 2 ? dkey(range[0]) : Math.min(...keys);
+    const to   = range.length === 2 ? dkey(range[1]) : Math.max(...keys);
+    return {name, rows:out, from, to, last:Math.max(...keys)};
+}
+return {read, pack, unpack, cleanBody, dkey, BODY_LIMIT};
+})();
+
+function salesRangeLabel(from, to){
+  const d = k => [Math.floor(k/10000), Math.floor(k/100)%100, k%100];
+  const [y1,m1,d1] = d(from), [y2,m2,d2] = d(to);
+  return `${y1}年${m1}月${d1}日〜${y1 === y2 ? '' : y2+'年'}${m2}月${d2}日`;
+}
+
+// 売上CSV(解析済み)を分析データに反映する。戻り値はメッセージの配列。失敗した時は何も書かずに例外
+async function importSales(parsed){
+  const [metaSnap, bodySnap] = await Promise.all([get(ref(db, 'analysisData/meta')), get(ref(db, 'analysisData/body'))]);
+  // 既存のデータが読めない時は、上書きして消さないようにここで止める
+  if(metaSnap.val() && !bodySnap.val()) throw new Error('共有されている分析データを読めませんでした');
+  let sales = bodySnap.val() ? SALES.cleanBody(await SALES.unpack(bodySnap.val())).sales : [];
+  const messages = [];
+  let changed = false;
+  // まとめて読み込んだ時は、新しい内容が後に反映されるように並べる
+  parsed.sort((a,b) => (a.last - b.last) || (a.rows.length - b.rows.length));
+  for(const p of parsed){
+    const inRange = r => SALES.dkey(r) >= p.from && SALES.dkey(r) <= p.to;
+    const old = sales.filter(inRange).length;
+    if(p.rows.length < old && !confirm(`${p.name}\nこの期間の保存データは${old}件ですが、このCSVは${p.rows.length}件です。\n古いCSVではありませんか? このまま置き換えますか?`)){
+      messages.push(`${p.name}: 取り込みを中止しました`); continue;
+    }
+    sales = sales.filter(r => !inRange(r)).concat(p.rows).sort((a,b) => SALES.dkey(a) - SALES.dkey(b));
+    messages.push(`● 売上 ${p.rows.length}件(${salesRangeLabel(p.from, p.to)})を分析に反映しました(置き換え前 ${old}件)`);
+    changed = true;
+  }
+  if(changed){
+    const body = await SALES.pack({sales});
+    if(body.length > SALES.BODY_LIMIT) throw new Error('データが500KBを超えるため保存していません。管理担当に相談してください');
+    await update(ref(db, 'analysisData'), {meta: {updatedAt: Date.now(), salesCount: sales.length}, body});
+  }
+  return messages;
+}
+
+// 選ばれたCSVを見出しで見分けて取り込む(売上 → 分析、棚卸 → 在庫)
+let hubFilesBusy = false;
+async function handleHubCsvFiles(files){
+  if(hubFilesBusy || !files.length) return;
+  hubFilesBusy = true;
+  setHubCsvStatus('読込中…');
+  const sales = [], stockFiles = [], messages = [], errors = [];
+  try{
+    for(const f of files){
+      try{
+        const buf = await f.arrayBuffer();
+        const parsed = SALES.read(f.name, buf);
+        if(parsed){ sales.push(parsed); continue; }
+        if(parseCSV2D(decodeAuto(buf)).some(r => r.includes('車台番号') && r.includes('車名'))) stockFiles.push(f);
+        else errors.push(`● ${f.name}: 棚卸CSV・売上CSVのどちらでもありません`);
+      } catch(err){
+        errors.push(`● ${f.name}: ${err.message}`);
+      }
+    }
+    if(sales.length){
+      try{ messages.push(...await importSales(sales)); }
+      catch(err){
+        console.error('importSales error:', err);
+        errors.push(`● 売上は反映していません: ${err.message}`);
+      }
+    }
+    if(stockFiles.length > 1) errors.push('● 棚卸CSVは一度に1ファイルだけ入れてください(棚卸は取り込んでいません)');
+    const head = messages.concat(errors).join('\n');
+    if(stockFiles.length === 1){
+      await handleHubCsvFile(stockFiles[0]);
+      if(head){
+        const el = document.getElementById('hubCsvStatus');
+        setHubCsvStatus(head + '\n' + el.textContent, errors.length || el.classList.contains('err') ? 'err' : 'ok');
+      }
+    } else {
+      setHubCsvStatus(head, errors.length ? 'err' : 'ok');
+    }
+  } finally {
+    hubFilesBusy = false;
+  }
+}
+
 // 車両一覧・候補検索のキャッシュに反映
 function applyHubTanaCache(updates){
   if(!hubTanaoroshi) return;
@@ -878,7 +1056,7 @@ const hubCsvDropZone = document.getElementById('hubCsvDropZone');
 const hubCsvFileInput = document.getElementById('hubCsvFileInput');
 hubCsvDropZone.addEventListener('click', ()=> hubCsvFileInput.click());
 hubCsvFileInput.addEventListener('change', ()=>{
-  if(hubCsvFileInput.files[0]) handleHubCsvFile(hubCsvFileInput.files[0]);
+  handleHubCsvFiles([...hubCsvFileInput.files]);
   hubCsvFileInput.value = '';
 });
 ['dragenter','dragover'].forEach(evt=>hubCsvDropZone.addEventListener(evt, e=>{
@@ -888,8 +1066,7 @@ hubCsvFileInput.addEventListener('change', ()=>{
   e.preventDefault(); hubCsvDropZone.classList.remove('dragover');
 }));
 hubCsvDropZone.addEventListener('drop', e=>{
-  const file = e.dataTransfer.files && e.dataTransfer.files[0];
-  if(file) handleHubCsvFile(file);
+  handleHubCsvFiles([...(e.dataTransfer.files || [])]);
 });
 
 
