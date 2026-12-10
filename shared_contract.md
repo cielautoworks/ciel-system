@@ -57,7 +57,7 @@ const firebaseConfig = {
 | `flyerCarPhotos/{normVin}` | flyer.html | - | - | チラシ用の背景透過車両画像(1台1枚)。`{name, data:Base64(WebP/PNG・縮小済み), ua}`。AA画像(`aaPhotos`)とは別物 |
 | `flyerCarPhotoIndex/{normVin}` | flyer.html | - | - | `flyerCarPhotos` に画像があるかの目印 `{ua}`(一覧表示用に軽く読むため) |
 | `carsensorRestoration` | カーセンサーのスクレイピング(python フォルダの carsensor 系スクリプト。carsensor_daily.bat から毎朝実行。このリポジトリの外) | - | ads.html | カーセンサー掲載中の自社車両の修復歴。`{updatedAt, items:{<URLの物件ID>:{total(支払総額・円), year, mileage(km), color, restoration('あり'\|'なし'), url, fetchedAt}}}`。毎朝、自社分だけでノード全体を置き換える(書き込み元はスクレイピングのみ)。値の形式: updatedAt・fetchedAt はミリ秒の数値。total は円の整数(84.8万円→848000、四捨五入で誤差を避ける)。mileage は km の整数(13.9万km→139000)で、取れない場合は 0 にせず null か省略。year は西暦4桁の文字列。color はページ表記のまま(全角可)、空欄なら空文字。ads.html は総額・走行距離を1,000単位に丸めて照合する。車台番号を持たないため、ads.html は 支払総額・年式・走行距離・色 の4項目でカーセンサーの行と突き合わせ、修復歴の「候補」として表示する(優先順位: 手動設定 > グーネット > このノード。manualShufuku へ自動で書き込まない) |
-| `analysisData/meta`, `analysisData/body` | analysis.html | - | - | 分析用データ(2026-12-08追加)。他の端末で同じ分析を見るために保存する。`meta={updatedAt, salesCount}`(stockDate は v1.04 で廃止)。`body` = 売上の最小限の項目(日付・区分・車名・年式・支払総額・走行距離)を gzip+base64 にした文字列(在庫は2026-12-10から `stock` を直接読むため、body から外す)。顧客の個人情報・車台番号は含まない。開いた時は meta だけを get で読み、updatedAt が変わった時だけ body を読む(常時購読しない)。meta と body は1回の update で同時に書く |
+| `analysisData/meta`, `analysisData/body` | ハブ(売上CSVの取込。2026-12-10にanalysis.htmlから移す) | analysis.html(移行が終わるまで) | analysis.html | 分析用データ(2026-12-08追加)。他の端末で同じ分析を見るために保存する。`meta={updatedAt, salesCount}`(stockDate は v1.04 で廃止)。`body` = 売上の最小限の項目(日付・区分・車名・年式・支払総額・走行距離)を gzip+base64 にした文字列(在庫は2026-12-10から `stock` を直接読むため、body から外す)。顧客の個人情報・車台番号は含まない。開いた時は meta だけを get で読み、updatedAt が変わった時だけ body を読む(常時購読しない)。meta と body は1回の update で同時に書く |
 | `newsLog` | car-app | ハブ(棚卸CSVでの新規登録・売約確認の通知) | - | 変更履歴(car-appが3ヶ月より古いものを自動削除) |
 | `inspections`, `inspectionPhotos`, `loanHistories` | car-app | - | - | car-app専用(点検シート・貸出履歴) |
 | `listings`, `listingPhotos` | (廃止) | - | car-app(読取・削除のみ) | v1.90で廃止した旧方式の残り |
@@ -86,6 +86,7 @@ const firebaseConfig = {
   - **納車完了**(販売済みで直接アーカイブする車): car-appの手動アーカイブと同じ内容を、1回の `update()` でまとめて書く。`stockArchive/{id}` = `stock/{id}` の全項目そのまま(vinは生の表記のまま) + `archivedAt`(ミリ秒)、`stock/{id}` = null、その車を `stockId` に持つ `cars/{carId}` = null、`newsLog` に「{車名}{色}が納車完了しました」(代車登録を解除した時は「(代車・レンタカー登録も解除しました)」を付ける)。`inspections`・`inspectionPhotos`・`loanHistories`・`aaPhotos`・`adsData/aaPhotoCounts` は触らない。
   - 貸出中の代車・レンタカーとして使っている車は「納車完了」を選べないようにする。
   - 書く直前に `stock/{id}` がまだあるかを確かめ、無ければ書かない。
+- **売上CSV(車両売上一覧)もハブで取り込む(2026-12-10決定)**: ハブの取込口は、棚卸CSVと売上CSVを見出しで見分ける(売上: 売上計上日付・車名・請求先名・販売区分名・支払総額 を含む行)。売上の解析・期間の置き換え(CSVの「売上日付範囲」の期間だけ置き換え、それ以外の期間は残す)・gzip+base64 の保存形式は、analysis.html v1.04 の処理をそのままハブへ移す(`analysisData/meta`・`body` の形式は変えない)。ハブが書いた後、analysis.html は売上CSVの取込をやめ、読み取りだけにする。顧客名・電話・住所・車台番号は保存しない。
 - **car-appの上書き防止**: car-appは `stock` を起動時と🔄の時だけ読むため、開いたままだと、ハブでアーカイブした車を古い内容で書き戻すおそれがある。car-appは `stock/{id}` に書く前に、その車がまだ `stock` にあるかを確かめ、無ければ書かずに再読み込みを促す。
 - **全員**: 共有ノードを、画面に読み込んだ古い内容で丸ごと書き戻さない(pricing.html の保存、ads.html の「データ更新」が該当。項目単位の `update()` にする)。
 
@@ -130,7 +131,7 @@ function normVin(v){ return (v||'').replace(/\s+/g,'').toUpperCase(); }
 | `pricing.html` | `cielautoworks/ciel-system` | `pricing.html` |
 | `pricetag.html` | `cielautoworks/ciel-system` | `pricetag.html`(2026-10-16にGitHub上の存在を確認済み) |
 | `flyer.html` | `cielautoworks/ciel-system` | `flyer.html`(チラシ作成。2026-10-20新規。ハブにリンクあり) |
-| `analysis.html` | `cielautoworks/ciel-system` | `analysis.html`(分析。2026-12-08 v1.00。ハブに「分析」リンク。売上台数ダッシュボード: 売上・棚卸のCSVをブラウザ内で集計する。他の端末と共有する分析データだけを自分専用ノード `analysisData` に保存する。在庫の集計は `stock` を読み取り専用で読む(2026-12-10〜。棚卸CSVは不要)。それ以外のノードは読み書きしない。カーセンサー市場のデータはブラウザ内だけに保存) |
+| `analysis.html` | `cielautoworks/ciel-system` | `analysis.html`(分析。2026-12-08 v1.00。ハブに「分析」リンク。売上台数ダッシュボード。売上は `analysisData`(ハブが車両売上一覧CSVから書く)を、在庫は `stock` を、どちらも読み取り専用で読む。カーセンサー市場のデータ(vehicle_history.csv)だけは analysis.html で読み込み、ブラウザ内だけに保存) |
 
 既知の未対応事項: `ciel-system`リポジトリ内に、正しい`ju-history.html`とは別にハイフンなしの`juhistory.html`という重複ファイルが存在する(過去のリネームミスの残骸)。削除は破壊的操作のため未実施。
 
