@@ -154,7 +154,7 @@ html[data-theme="dark"] .aaUploadStatus.err{color:#ff6b6b;}
 <header>
 <div class="header-row">
   <div>
-    <h1>Ciel System <span style="font-size:12px;font-weight:400;opacity:.75;">v1.16</span></h1>
+    <h1>Ciel System <span style="font-size:12px;font-weight:400;opacity:.75;">v1.17</span></h1>
     <p>シエルオートワークス 業務ツール一覧</p>
   </div>
   <button class="settingsBtn" id="settingsBtn">⚙ 設定</button>
@@ -704,7 +704,14 @@ function cleanBody(o){
   return {sales};
 }
 
-/* 売上CSVなら {name, rows, from, to, last}、そうでなければ null */
+/* 倉庫代わりの車を在庫から外すための処理(購入者に「千々石」を含む0円の売上)。販売台数に数えないので保存しない。
+   購入者名は判定に使うだけ。金額は 支払総額・車両本体価格 のうちCSVにある列がすべて0か空欄なら0円 */
+function isStorageDisposal(get, idx){
+  if(!['請求先名','取引先名'].some(k => nk(get(k)).replace(/\s+/g,'').includes('千々石'))) return false;
+  const amounts = ['支払総額','車両本体価格'].filter(k => idx[k] != null);
+  return amounts.every(k => get(k).trim() === '' || num(get(k)) === 0);
+}
+/* 売上CSVなら {name, rows, excluded, from, to, last}、そうでなければ null */
 function read(name, buf){
   const rows = parseCsv(decodeCsv(buf));
   const head = rows.slice(0, 40).findIndex(r => ['売上計上日付','車名','請求先名','販売区分名','支払総額'].every(k => r.includes(k)));
@@ -713,22 +720,25 @@ function read(name, buf){
   const get = (r,k) => idx[k] == null ? '' : (r[idx[k]] || '');
   const preamble = label => { const r = rows.slice(0, head).find(r => r[0] === label); return r ? r[1] : ''; };
   const body = rows.slice(head + 1);
-    const out = [];
+    const out = [], dates = [];
+    let excluded = 0;
     body.forEach(r => {
       const d = eraDate(get(r,'売上計上日付'));
       if(!d) return;
+      dates.push(d);
+      if(isStorageDisposal(k => get(r,k), idx)){ excluded++; return; }
       const pay = num(get(r,'支払総額')), km = num(get(r,'走行距離')), yr = num(get(r,'年式年'));
       out.push([d[0], d[1], d[2], groupOf(get(r,'請求先名'), get(r,'販売区分名')),
         get(r,'販売区分名') === '直販' ? 0 : 1, carName(get(r,'車名')),
         yr ? Math.trunc(yr) : 0, pay != null ? Math.round(pay/1000) : 0,
         km > 0 ? Math.trunc(km) : 0, get(r,'新中古区分名') === '新車' ? 1 : 0]);
     });
-    if(!out.length) throw new Error('売上の行がありません');
+    if(!dates.length) throw new Error('売上の行がありません');
     const range = eraDatesJp(preamble('売上日付範囲'));
-    const keys = out.map(dkey);
+    const keys = dates.map(dkey);   // 期間は除外した行も含めて決める
     const from = range.length === 2 ? dkey(range[0]) : Math.min(...keys);
     const to   = range.length === 2 ? dkey(range[1]) : Math.max(...keys);
-    return {name, rows:out, from, to, last:Math.max(...keys)};
+    return {name, rows:out, excluded, from, to, last:Math.max(...keys)};
 }
 return {read, pack, unpack, cleanBody, dkey, BODY_LIMIT};
 })();
@@ -752,11 +762,11 @@ async function importSales(parsed){
   for(const p of parsed){
     const inRange = r => SALES.dkey(r) >= p.from && SALES.dkey(r) <= p.to;
     const old = sales.filter(inRange).length;
-    if(p.rows.length < old && !confirm(`${p.name}\nこの期間の保存データは${old}件ですが、このCSVは${p.rows.length}件です。\n古いCSVではありませんか? このまま置き換えますか?`)){
+    if(p.rows.length + p.excluded < old && !confirm(`${p.name}\nこの期間の保存データは${old}件ですが、このCSVは${p.rows.length}件です。\n古いCSVではありませんか? このまま置き換えますか?`)){
       messages.push(`${p.name}: 取り込みを中止しました`); continue;
     }
     sales = sales.filter(r => !inRange(r)).concat(p.rows).sort((a,b) => SALES.dkey(a) - SALES.dkey(b));
-    messages.push(`● 売上 ${p.rows.length}件(${salesRangeLabel(p.from, p.to)})を分析に反映しました(置き換え前 ${old}件)`);
+    messages.push(`● 売上 ${p.rows.length}件(${salesRangeLabel(p.from, p.to)})を分析に反映しました(置き換え前 ${old}件)・除外 ${p.excluded}件(0円・千々石)`);
     changed = true;
   }
   if(changed){
